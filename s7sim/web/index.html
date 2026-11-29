@@ -250,6 +250,38 @@ details.tools > summary:hover { color:var(--accent); }
 .legend code { font-family:var(--mono); color:var(--ink-2); background:var(--inset); padding:1px 5px; border-radius:2px; }
 
 /* ============ Log terminal ============ */
+/* ============ 客户端调试（主动连真实 PLC） ============ */
+.probe-panel { grid-column:1 / -1; grid-row:1; }
+.probe-cols { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:300px minmax(0,1fr); gap:0; }
+.probe-side { min-height:0; overflow-y:auto; padding:15px; border-right:1px solid var(--line); }
+.probe-main { min-height:0; display:flex; flex-direction:column; }
+.probe-sec { margin-bottom:16px; }
+.probe-sec h3 { margin:0 0 9px; font-size:11px; font-weight:600; letter-spacing:.08em; color:var(--ink-3); text-transform:uppercase; }
+.probe-sess { display:flex; flex-direction:column; gap:5px; }
+.probe-sess-item { display:flex; align-items:center; gap:7px; padding:7px 9px; border:1px solid var(--line);
+  border-radius:var(--r); background:var(--surface-2); cursor:pointer; font:11px var(--mono); }
+.probe-sess-item:hover { border-color:var(--accent); }
+.probe-sess-item.active { border-color:var(--accent); background:var(--accent-soft); }
+.probe-sess-item .dot { width:7px; height:7px; border-radius:50%; background:#4ade80; flex:0 0 auto; }
+.probe-sess-item .sid { color:var(--accent); font-weight:600; }
+.probe-sess-item .ep { color:var(--ink-3); margin-left:auto; }
+.probe-sess-empty { font-size:11px; color:var(--ink-3); padding:8px 0; line-height:1.6; }
+.probe-rw { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; align-items:end; }
+.probe-rw .field { margin:0; }
+.probe-result { flex:0 0 auto; margin-top:10px; padding:9px 12px; border:1px solid var(--line);
+  border-radius:var(--r); background:var(--surface-2); font:12px var(--mono); min-height:38px; }
+.probe-result .k { color:var(--ink-3); }
+.probe-result .v { color:var(--accent); font-weight:600; }
+.probe-result.err { border-color:var(--danger); color:var(--danger); }
+.probe-frames { flex:1 1 auto; min-height:0; overflow:auto; margin:12px 15px 15px; padding:9px 12px;
+  border:1px solid #2c3a37; border-radius:var(--r); background:var(--term-bg); color:var(--term-ink); font:11px/1.65 var(--mono); }
+.probe-frame { display:flex; gap:10px; white-space:pre-wrap; word-break:break-all; padding:1px 0; }
+.probe-frame .d { flex:0 0 34px; font-weight:600; }
+.probe-frame .d.tx { color:#fbbf24; } .probe-frame .d.rx { color:#4ade80; } .probe-frame .d.data { color:#67e8f9; }
+.probe-frame .h { color:var(--term-ink); opacity:.85; } .probe-frame .n { color:#5e8f7f; }
+.probe-empty { font:11px var(--mono); color:var(--ink-3); padding:6px 0; }
+@media (max-width:900px) { .probe-cols { grid-template-columns:1fr; } .probe-side { border-right:none; border-bottom:1px solid var(--line); } .probe-rw { grid-template-columns:1fr 1fr; } }
+
 .logpanel { grid-column:1 / -1; grid-row:2; cursor:default; }
 .logpanel .panel-head { background:var(--term-bg); border-bottom-color:#000; padding-top:7px; padding-bottom:7px; }
 .logpanel .panel-idx,.logpanel .panel-tag { color:#5e8f7f; }
@@ -316,11 +348,12 @@ details.tools > summary:hover { color:var(--accent); }
   <button class="tab active" data-tab="all" role="tab" aria-selected="true" aria-controls="rows">全部信号 <span class="tab-cnt" id="cntAll">0</span></button>
   <button class="tab" data-tab="s7" role="tab" aria-selected="false" aria-controls="rows"><span class="tab-dot" id="dotS7"></span>S7 · 西门子 <span class="tab-cnt" id="cntS7">0</span></button>
   <button class="tab" data-tab="modbus" role="tab" aria-selected="false" aria-controls="rows"><span class="tab-dot" id="dotMb"></span>Modbus TCP <span class="tab-cnt" id="cntMb">0</span></button>
+  <button class="tab" data-tab="client" role="tab" aria-selected="false" aria-controls="probePanel">客户端调试 <span class="tab-cnt" id="cntProbe">0</span></button>
 </nav>
 
 <main class="workspace">
   <!-- 01 控制面板 -->
-  <aside class="panel">
+  <aside class="panel" id="ctrlPanel">
     <div class="panel-head"><span class="panel-idx">01</span><h2>控制面板</h2><span class="panel-tag" id="ctrlTag">ALL</span></div>
     <div class="panel-body">
       <!-- 全部页：仅总览与全局启停，不放任何单协议参数 -->
@@ -468,6 +501,58 @@ details.tools > summary:hover { color:var(--accent); }
     <div class="legend">地址格式 — S7：<code>I0.1</code> <code>Q2.3</code> <code>M10.0</code> <code>DB200.DBX1082.0</code>；Modbus：<code>COIL0</code> <code>DI0</code> <code>HR0</code> <code>IR0</code>。脉宽需大于上游轮询周期，首拍为基线。</div>
   </section>
 
+  <!-- 客户端调试：独占工作区，隐藏控制面板与信号矩阵 -->
+  <section class="panel probe-panel hidden" id="probePanel" role="tabpanel" aria-label="客户端调试">
+    <div class="panel-head"><span class="panel-idx">04</span><h2>客户端调试 · 连接真实 PLC</h2>
+      <span class="panel-tag" id="probeTag">未连接</span></div>
+    <div class="probe-cols">
+      <div class="probe-side">
+        <div class="probe-sec">
+          <h3>新建连接</h3>
+          <div class="field"><label for="prProtocol">协议</label>
+            <select id="prProtocol" class="mono"><option value="s7">S7 · 西门子</option><option value="modbus">Modbus TCP</option></select></div>
+          <div class="grid-2">
+            <div class="field"><label for="prHost">IP 地址</label><input id="prHost" class="mono" value="127.0.0.1"></div>
+            <div class="field"><label for="prPort">端口</label><input id="prPort" class="mono" value="102"></div>
+          </div>
+          <div class="grid-2" id="prS7Params">
+            <div class="field"><label for="prRack">Rack</label><input id="prRack" class="mono" value="0"></div>
+            <div class="field"><label for="prSlot">Slot</label><input id="prSlot" class="mono" value="1"></div>
+          </div>
+          <div class="field hidden" id="prMbParams"><label for="prUnit">Unit ID</label><input id="prUnit" class="mono" value="1"></div>
+          <div class="field"><label for="prTimeout">超时（毫秒）</label><input id="prTimeout" class="mono" value="3000"></div>
+          <div class="btn-row"><button id="btnProbeConnect" class="btn primary">连接</button><button id="btnProbeDisconnect" class="btn danger">全部断开</button></div>
+        </div>
+        <div class="probe-sec">
+          <h3>活动会话</h3>
+          <div class="probe-sess" id="probeSessions"><div class="probe-sess-empty">暂无连接。填参数后点「连接」。</div></div>
+        </div>
+        <p class="note">连的是<b>真实 PLC</b>，与本工具的虚拟服务端独立。S7 rack/slot 按 1200/1500 常用值 0/1；真实 PLC 需开 PUT/GET 且 DB 取消优化访问。与 Java 版 <code>plc-probe</code> 分工：那个做命令行轮询抓信号，这里做界面化点对点读写调试。</p>
+      </div>
+      <div class="probe-main">
+        <div class="probe-sec" style="padding:15px 15px 0">
+          <h3>读 / 写</h3>
+          <div class="probe-rw">
+            <div class="field"><label for="prAddr">地址</label><input id="prAddr" class="mono" placeholder="M10.0 / HR0"></div>
+            <div class="field"><label for="prValue">写入值</label><input id="prValue" class="mono" value="1"></div>
+            <div class="field"><label for="prCount">读取数量</label><input id="prCount" class="mono" value="1"></div>
+            <div class="field"><label>&nbsp;</label>
+              <div style="display:flex;gap:6px">
+                <button id="btnProbeRead" class="btn primary" style="flex:1">读</button>
+                <button id="btnProbeWrite" class="btn" style="flex:1">写</button>
+              </div>
+            </div>
+          </div>
+          <div class="probe-result" id="probeResult"><span class="k">结果将显示在这里。位地址读回 0/1，寄存器读回整数。</span></div>
+        </div>
+        <div class="probe-sec" style="padding:0 15px">
+          <h3>收发记录 <span style="font-weight:400;color:var(--ink-3)">（最近 50 条；Modbus 为原始帧，S7 为数据字节）</span></h3>
+        </div>
+        <div class="probe-frames" id="probeFrames"><div class="probe-empty">读写后显示收发记录。</div></div>
+      </div>
+    </div>
+  </section>
+
   <!-- 03 事件日志 -->
   <section class="panel logpanel">
     <div class="panel-head"><span class="panel-idx">03</span><h2>事件日志</h2>
@@ -530,6 +615,12 @@ function switchTab(tab) {
     const on = b.dataset.tab === tab;
     b.classList.toggle("active", on); b.setAttribute("aria-selected", on ? "true" : "false");
   });
+  const isClient = tab === "client";
+  /* 客户端调试独占工作区：隐藏控制面板 + 信号矩阵，显示客户端面板；日志保留 */
+  $("ctrlPanel").classList.toggle("hidden", isClient);
+  $("signalPanel").classList.toggle("hidden", isClient);
+  $("probePanel").classList.toggle("hidden", !isClient);
+  if (isClient) { renderProbeSessions(); return; }
   document.querySelectorAll("[data-group]").forEach(g => g.classList.toggle("hidden", g.dataset.group !== tab));
   $("ctrlTag").textContent = tab === "all" ? "ALL" : tab === "s7" ? "S7" : "MB";
   $("newAddr").placeholder = tab === "modbus" ? "COIL0 / HR0 / DI0" : tab === "s7" ? "I0.3 / Q2.3 / DB200.DBX1082.0" : "I0.3 / COIL0 / HR0";
@@ -726,6 +817,11 @@ async function refresh() {
     $("cntS7").textContent = allSignals.filter(s => protoOf(s.addr) === "s7").length;
     $("cntMb").textContent = allSignals.filter(s => protoOf(s.addr) === "modbus").length;
     updateNotice(); paintProtoStates(); appendLogs(st.logs);
+    if (activeTab === "client" && st.probe_sessions) {
+      probeSessions = st.probe_sessions;
+      if (!probeSessions.some(s => s.id === probeSid)) probeSid = probeSessions.length ? probeSessions[0].id : "";
+      renderProbeSessions();
+    }
   } catch (e) { fail(e); }
 }
 
@@ -753,6 +849,107 @@ async function doAction(path, body) {
   try { await api(path, "POST", body); msg("OK"); await refresh(); }
   catch (e) { fail(e); }
 }
+
+/* ---------- 客户端调试（主动连真实 PLC） ---------- */
+let probeSessions = [], probeSid = "", probeFrames = [];
+function probeErr(e) {
+  $("probeResult").textContent = e.message || String(e);
+  $("probeResult").className = "probe-result err";
+}
+function probeOK(text) {
+  $("probeResult").innerHTML = text;
+  $("probeResult").className = "probe-result";
+}
+function probeParams() {
+  const proto = $("prProtocol").value;
+  const p = { protocol: proto, host: $("prHost").value.trim(), port: Number($("prPort").value),
+              timeout_ms: Number($("prTimeout").value) };
+  if (proto === "s7") { p.rack = Number($("prRack").value); p.slot = Number($("prSlot").value); }
+  else { p.unit_id = Number($("prUnit").value); }
+  return p;
+}
+$("prProtocol").onchange = () => {
+  const s7 = $("prProtocol").value === "s7";
+  $("prS7Params").classList.toggle("hidden", !s7);
+  $("prMbParams").classList.toggle("hidden", s7);
+  $("prPort").value = s7 ? "102" : "502";
+};
+function renderProbeSessions() {
+  const box = $("probeSessions");
+  if (!probeSessions.length) { box.innerHTML = '<div class="probe-sess-empty">暂无连接。填参数后点「连接」。</div>'; }
+  else {
+    box.innerHTML = probeSessions.map(s =>
+      '<div class="probe-sess-item' + (s.id === probeSid ? ' active' : '') + '" data-sid="' + esc(s.id) + '">' +
+      '<span class="dot"></span><span class="sid">' + esc(s.id) + '</span>' +
+      '<span>' + esc(s.protocol.toUpperCase()) + '</span>' +
+      '<span class="ep">' + esc(s.host) + ':' + s.port + '</span></div>'
+    ).join("");
+    box.querySelectorAll(".probe-sess-item").forEach(el => el.onclick = () => {
+      probeSid = el.dataset.sid; renderProbeSessions(); loadProbeFrames();
+    });
+  }
+  $("cntProbe").textContent = probeSessions.length;
+  $("probeTag").textContent = probeSessions.length ? (probeSid ? "会话 " + probeSid : probeSessions.length + " 个连接") : "未连接";
+  $("btnProbeDisconnect").disabled = !probeSessions.length;
+}
+function renderProbeFrames() {
+  const box = $("probeFrames");
+  if (!probeFrames.length) { box.innerHTML = '<div class="probe-empty">读写后显示收发记录。</div>'; return; }
+  box.innerHTML = probeFrames.map(f => {
+    const cls = f.dir === "TX" ? "tx" : f.dir === "RX" ? "rx" : "data";
+    const d = f.dir === "TX" ? "TX →" : f.dir === "RX" ? "← RX" : "DATA";
+    return '<div class="probe-frame"><span class="d ' + cls + '">' + d + '</span>' +
+      '<span class="h">' + esc(f.hex) + '</span>' +
+      (f.note ? '<span class="n">' + esc(f.note) + '</span>' : '') + '</div>';
+  }).join("");
+  box.scrollTop = box.scrollHeight;
+}
+async function loadProbeFrames() {
+  if (!probeSid) { probeFrames = []; renderProbeFrames(); return; }
+  try { const r = await api("/api/action/probe_frames", "POST", { session_id: probeSid }); probeFrames = r.frames || []; }
+  catch (e) { probeFrames = []; }
+  renderProbeFrames();
+}
+async function syncProbeSessions() {
+  try {
+    const r = await api("/api/action/probe_list", "POST", {});
+    probeSessions = r.sessions || [];
+    if (!probeSessions.some(s => s.id === probeSid)) probeSid = probeSessions.length ? probeSessions[0].id : "";
+    renderProbeSessions();
+  } catch (e) { /* 静默：轮询失败不打断界面 */ }
+  if (probeSid) loadProbeFrames();
+}
+$("btnProbeConnect").onclick = async () => {
+  try {
+    const r = await api("/api/action/probe_connect", "POST", probeParams());
+    probeSid = r.id; probeOK('<span class="k">已连接</span> <span class="v">' + esc(r.id) + '</span> · ' + esc(r.protocol) + ' ' + esc(r.host) + ':' + r.port);
+    await syncProbeSessions();
+  } catch (e) { probeErr(e); }
+};
+$("btnProbeDisconnect").onclick = async () => {
+  try {
+    const r = await api("/api/action/probe_disconnect", "POST", {});
+    probeSid = ""; probeFrames = []; probeOK('<span class="k">已断开</span> <span class="v">' + r.count + '</span> 个会话');
+    await syncProbeSessions(); renderProbeFrames();
+  } catch (e) { probeErr(e); }
+};
+$("btnProbeRead").onclick = async () => {
+  if (!probeSid) { probeErr(new Error("请先连接并选择会话")); return; }
+  try {
+    const r = await api("/api/action/probe_read", "POST", { session_id: probeSid, addr: $("prAddr").value.trim(), count: Number($("prCount").value) });
+    const v = Array.isArray(r.value) ? "[" + r.value.join(", ") + "]" : r.value;
+    probeOK('<span class="k">' + esc(r.addr) + ' =</span> <span class="v">' + esc(v) + '</span> <span class="k">· ' + esc(r.raw_hex || "") + '</span>');
+    await loadProbeFrames();
+  } catch (e) { probeErr(e); }
+};
+$("btnProbeWrite").onclick = async () => {
+  if (!probeSid) { probeErr(new Error("请先连接并选择会话")); return; }
+  try {
+    const r = await api("/api/action/probe_write", "POST", { session_id: probeSid, addr: $("prAddr").value.trim(), value: Number($("prValue").value) });
+    probeOK('<span class="k">已写</span> <span class="v">' + esc(r.addr) + ' = ' + esc(r.value) + '</span>');
+    await loadProbeFrames();
+  } catch (e) { probeErr(e); }
+};
 $("btnStart").onclick = () => doAction("/api/start");
 $("btnStop").onclick = () => doAction("/api/stop");
 $("btnS7Start").onclick = () => doAction("/api/action/protocol_start", { name: "s7" });

@@ -11,6 +11,7 @@ from .address import parse_address
 from .auto import AutoManager
 from .config import AppConfig
 from .events import EventBus
+from .probe import ProbeManager
 from .registry import ACTION_REGISTRY, DRIVER_REGISTRY
 
 
@@ -29,6 +30,8 @@ class S7Engine:
         self.running = False
         self.driver = self._new_driver()
         self.auto = AutoManager(self.driver, self.bus.publish, self.log)
+        # 客户端调试会话独立管理：连的是外部真实 PLC，不随本工具服务端配置重建/启停而清理。
+        self.probe = ProbeManager()
 
     def _new_driver(self):
         factory = DRIVER_REGISTRY.get(self.driver_name)
@@ -165,4 +168,5 @@ class S7Engine:
             "driver": driver_info,
             "actions": ACTION_REGISTRY.names(),
             "auto_tasks": self.auto.list(),
+            "probe_sessions": self.probe.list(),
         }

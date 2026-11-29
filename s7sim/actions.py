@@ -217,3 +217,48 @@ def frame_build(engine, protocol: str, func: int, unit_id: int = 1,
         raise ValueError("protocol 只能是 modbus 或 s7")
     return {"action": "frame_build", "protocol": kind,
             "hex": " ".join(f"{b:02X}" for b in data), "length": len(data)}
+
+
+# ---------- 客户端调试（主动连真实 PLC） ----------
+
+@ACTION_REGISTRY.register("probe_connect")
+def probe_connect(engine, protocol: str, host: str, port: int | None = None,
+                  rack: int = 0, slot: int = 1, unit_id: int = 1,
+                  timeout_ms: int = 3000) -> dict:
+    """连接真实 PLC，返回会话。S7 用 rack/slot；Modbus 用 unit_id。"""
+    session = engine.probe.connect(protocol, host, port, rack, slot, unit_id, timeout_ms)
+    engine.log(f"[probe] 已连接 {protocol} {host}:{session['port']} → {session['id']}")
+    return {"action": "probe_connect", **session}
+
+
+@ACTION_REGISTRY.register("probe_disconnect")
+def probe_disconnect(engine, session_id: str | None = None) -> dict:
+    """断开指定会话；不传 session_id 则断开全部。"""
+    result = engine.probe.disconnect(session_id)
+    engine.log(f"[probe] 已断开 {result['count']} 个会话")
+    return result
+
+
+@ACTION_REGISTRY.register("probe_read")
+def probe_read(engine, session_id: str, addr: str, count: int = 1) -> dict:
+    """从真实 PLC 读信号；位地址返回 0/1，字节段返回整数列表。"""
+    return engine.probe.read(session_id, addr, count)
+
+
+@ACTION_REGISTRY.register("probe_write")
+def probe_write(engine, session_id: str, addr: str, value: int) -> dict:
+    """向真实 PLC 写信号。DI/IR 只读区会被拒绝。"""
+    return engine.probe.write(session_id, addr, value)
+
+
+@ACTION_REGISTRY.register("probe_list")
+def probe_list(engine) -> dict:
+    """列出所有客户端会话。"""
+    sessions = engine.probe.list()
+    return {"action": "probe_list", "sessions": sessions, "count": len(sessions)}
+
+
+@ACTION_REGISTRY.register("probe_frames")
+def probe_frames(engine, session_id: str) -> dict:
+    """查看会话最近 50 条收发记录。"""
+    return engine.probe.frames(session_id)
