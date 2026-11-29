@@ -1,6 +1,7 @@
 dist/
 .build/
 dist-electron/
+dist-electron.prev/
 electron/node_modules/
 __pycache__/
 *.pyc
