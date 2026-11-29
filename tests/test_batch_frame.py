@@ -90,7 +90,7 @@ class TestBatchActions(unittest.TestCase):
         cfg = AppConfig.from_dict({
             "driver": "both",
             "signals": [
-                {"addr": "I0.1", "name": "工位1", "value": 0},
+                {"addr": "I0.1", "name": "input-1", "value": 0},
                 {"addr": "Q2.3", "value": 0},
                 {"addr": "HR0", "value": 0},
                 {"addr": "HR1", "value": 0},

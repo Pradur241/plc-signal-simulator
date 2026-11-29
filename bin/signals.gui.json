@@ -16,11 +16,11 @@
     "count": "1"
   },
   "signals": [
-    { "addr": "I0.1", "name": "1号工位过点", "value": 0 },
-    { "addr": "I0.2", "name": "2号工位过点", "value": 0 },
-    { "addr": "Q2.3", "name": "出库完成反馈", "value": 0 },
-    { "addr": "M10.0", "name": "手动/自动", "value": 0 },
-    { "addr": "DB200.DBX1082.0", "name": "线边发讯", "value": 0 },
+    { "addr": "I0.1", "name": "input-1", "value": 0 },
+    { "addr": "I0.2", "name": "input-2", "value": 0 },
+    { "addr": "Q2.3", "name": "output-1", "value": 0 },
+    { "addr": "M10.0", "name": "mode-switch", "value": 0 },
+    { "addr": "DB200.DBX1082.0", "name": "signal-1", "value": 0 },
     { "addr": "COIL0", "name": "Modbus 线圈0", "value": 0 },
     { "addr": "DI0", "name": "Modbus 离散输入0", "value": 0 },
     { "addr": "HR0", "name": "Modbus 保持寄存器0", "value": 0 },

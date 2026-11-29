@@ -16,7 +16,7 @@
     "electron-builder": "^26.6.0"
   },
   "build": {
-    "appId": "com.xcmgtj.les.s7sim",
+    "appId": "com.example.signalsim",
     "productName": "S7-Modbus Signal Simulator",
     "directories": {
       "output": "../dist-electron"

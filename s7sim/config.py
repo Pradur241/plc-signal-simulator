@@ -140,7 +140,7 @@ class AppConfig:
     def default(cls) -> "AppConfig":
         return cls(
             signals=[
-                SignalDef("I0.1", "1号工位过点", 0),
-                SignalDef("DB200.DBX1082.0", "线边发讯", 0),
+                SignalDef("I0.1", "input-1", 0),
+                SignalDef("DB200.DBX1082.0", "signal-1", 0),
             ]
         )
