@@ -8,7 +8,7 @@
 | 项目 | `D:/Code_Project/RuoyiProjects/plc-signal-simulator`（独立 git，初始提交 `7a063b8`） |
 | 形态参照 | **HslCommunicationDemo**（胡工 / dathlin，胡工科技） |
 | 关联项目 | `plc-probe`（Java 单文件 S7 客户端诊断工具） |
-| 状态 | P0 拆仓完成；P1 契约固化完成（`docs/对外接口契约.md` v1.1）；P2 首个方向"模拟数据自动变化"已完成，其余按需排期 |
+| 状态 | P0 拆仓完成；P1 契约固化完成（`docs/对外接口契约.md` v1.2）；P2 已完成"模拟数据自动变化"与"批量读写+报文解析"两个方向，剩余补协议/客户端调试按需排期 |
 
 ---
 
@@ -136,7 +136,8 @@ v1.0 的"不做 Java 版"原本基于"Java 生态缺对等 S7 Server 库"的推�
 1. **P1 契约固化（已完成）**：`docs/对外接口契约.md` v1.0——地址语法、信号表 schema、10 个内置路由 + 4 个动作、错误码、`S7SIM_READY` 握手、对接流程示例，全部经真实后端实测。过程中修正 README 错误路由（原列 `/api/pulse`、`/api/set` 实际不存在），并明确 `value`（配置初始值）与 `current`（运行时值）的语义差异。
 2. **P2 按需演进**：
    - **已完成：模拟数据自动变化**——`s7sim/auto.py` + 3 个动作（auto_start/auto_stop/auto_list）+ status.auto_tasks + Web 控制条。三种规则（toggle/counter/random），寄存器值域 0~65535，24 项测试全过并真实后端实测。过程中修复驱动读取缺陷：寄存器 `current` 原被布尔化，现返回真实整数。
-   - **待排期**：批量读写 + 报文解析、补协议（三菱/欧姆龙）、客户端调试。按 LES 实际联调需求逐项立项验证。
+   - **已完成：批量读写 + 报文解析**——`s7sim/frame.py` + 4 个动作（batch_set/batch_get/frame_parse/frame_build）。批量注入支持原子/非原子两种模式；报文解析支持 Modbus TCP 全功能码与 S7comm 读/写区域（ANY 指针位地址解码，兼容 snap7 小端与标准大端），可将解析出的写操作批量回灌。S7 报文样例经真实 snap7 客户端↔本项目 S7 Server TCP 代理实抓验证；39 项测试全过。契约升级 v1.2。
+   - **待排期**：补协议（三菱/欧姆龙）、客户端调试。按 LES 实际联调需求逐项立项验证。
 3. **遗留清理**：手动删除 `xcmgtj-les/script/scripts/s7-signal-sim/` 残留构建产物（~121MB，`app.asar` 被锁定，自动清理失败）。
 
 ---

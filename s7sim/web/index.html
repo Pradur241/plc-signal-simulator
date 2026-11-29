@@ -147,6 +147,32 @@ details.ref[open] summary::after { content:"−"; }
 .ref-body ul { margin:6px 0 0; padding-left:16px; }
 .ref-body li { margin-bottom:5px; }
 
+/* ============ Batch / Frame tools ============ */
+details.tools { flex:0 0 auto; border-bottom:1px solid var(--line); background:var(--surface-2); }
+details.tools > summary { cursor:pointer; padding:8px 15px; font-size:11px; color:var(--ink-2); list-style:none;
+  display:flex; align-items:center; gap:9px; letter-spacing:.02em; }
+details.tools > summary::-webkit-details-marker { display:none; }
+details.tools > summary::before { content:"▸"; font:600 11px var(--mono); color:var(--accent); transition:transform .15s var(--ease); }
+details.tools[open] > summary::before { transform:rotate(90deg); }
+details.tools > summary:hover { color:var(--accent); }
+.tools-tag { font:10px var(--mono); color:var(--ink-3); border:1px solid var(--line);
+  border-radius:9px; padding:1px 6px; }
+.tools-body { padding:0 15px 12px; }
+.tools-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.tools-col { min-width:0; }
+.tools-col h3 { font:600 11px var(--mono); letter-spacing:.06em; color:var(--accent); margin:2px 0 7px; }
+.tools-col textarea { width:100%; min-height:52px; resize:vertical; padding:6px 8px; border:1px solid var(--line-strong);
+  border-radius:var(--r); background:var(--surface-2); color:var(--ink); font:11px/1.5 var(--mono); }
+.tools-col textarea:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.tools-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+.tools-actions .btn { height:27px; padding:0 9px; font-size:11px; }
+.tools-out { margin:6px 0 0; min-height:16px; max-height:76px; overflow:auto; padding:5px 7px;
+  background:var(--inset); border-radius:var(--r); font:10px/1.6 var(--mono); color:var(--ink-2); white-space:pre-wrap; word-break:break-all; }
+.tools-out.err { color:var(--danger); }
+.tools-out.ok { color:var(--signal-dark); }
+.tools-hint { font-size:10px; color:var(--ink-3); margin:5px 0 0; line-height:1.5; }
+@media (max-width:900px) { .tools-grid { grid-template-columns:1fr; } }
+
 /* ============ Signal matrix ============ */
 .tab-notice { flex:0 0 auto; margin:0; padding:8px 15px; font-size:11px; line-height:1.6;
   color:var(--amber); background:var(--amber-soft); border-bottom:1px solid var(--line); }
@@ -375,6 +401,34 @@ details.ref[open] summary::after { content:"−"; }
   <!-- 02 信号矩阵 -->
   <section class="panel" id="signalPanel" role="tabpanel">
     <div class="panel-head"><span class="panel-idx">02</span><h2>信号矩阵</h2><span class="panel-tag" id="sigCount">0 CH</span></div>
+    <details class="tools" id="toolsBox">
+      <summary>批量读写 / 报文解析 <span class="tools-tag">联调工具</span></summary>
+      <div class="tools-body">
+        <div class="tools-grid">
+          <div class="tools-col">
+            <h3>BATCH · 批量注入 / 读回</h3>
+            <textarea id="batchItems" spellcheck="false" placeholder='[{"addr":"I0.1","value":1},{"addr":"HR0","value":100}]' aria-label="批量信号数据"></textarea>
+            <div class="tools-actions">
+              <button id="btnBatchSet" class="btn primary">批量写入</button>
+              <button id="btnBatchSetAtomic" class="btn">原子写入</button>
+              <button id="btnBatchGet" class="btn">批量读回</button>
+            </div>
+            <div class="tools-out" id="batchOut">填入 JSON 数组或 {地址:值} 映射；读回留空则读全部。</div>
+          </div>
+          <div class="tools-col">
+            <h3>FRAME · 报文解析 / 回写</h3>
+            <textarea id="frameHex" spellcheck="false" placeholder="00 01 00 00 00 06 01 05 00 01 FF 00" aria-label="Hex报文"></textarea>
+            <div class="tools-actions">
+              <button id="btnFrameParse" class="btn primary">解析报文</button>
+              <button id="btnFrameApply" class="btn">解析并回写</button>
+              <button id="btnFrameBuild" class="btn">生成示例帧</button>
+            </div>
+            <div class="tools-out" id="frameOut">粘贴 Modbus TCP / S7comm 请求帧的 Hex，自动识别协议。</div>
+            <p class="tools-hint">回写仅作用于当前信号表中已配置的地址；只读区（DI/IR）自动跳过。</p>
+          </div>
+        </div>
+      </div>
+    </details>
     <p class="tab-notice" id="tabNotice" hidden></p>
     <div class="toolbar">
       <div class="tx">
@@ -747,6 +801,88 @@ $("btnAdd").onclick = async () => {
     msg("已添加到 " + (p === "s7" ? "S7" : "Modbus") + " 页"); await refresh();
   } catch (e) { fail(e); }
 };
+/* ---- 批量读写 / 报文解析工具 ---- */
+function toolOut(id, text, state) {
+  const el = $(id); el.textContent = text; el.className = "tools-out" + (state ? " " + state : "");
+}
+function parseBatchInput() {
+  const raw = $("batchItems").value.trim();
+  if (!raw) return null;
+  return JSON.parse(raw);
+}
+$("btnBatchSet").onclick = async () => {
+  try {
+    const items = parseBatchInput();
+    if (!items) { toolOut("batchOut", "请先填入 JSON 数据", "err"); return; }
+    const r = await api("/api/action/batch_set", "POST", { items, atomic: false });
+    const ok = r.result;
+    toolOut("batchOut", `写入 ${ok.applied}/${ok.total} 成功，失败 ${ok.failed}\n` +
+      ok.results.filter(x => !x.ok).map(x => `✗ ${x.addr || "?"}: ${x.error}`).join("\n"), ok.failed ? "err" : "ok");
+    msg("批量写入完成"); await refresh();
+  } catch (e) { toolOut("batchOut", e.message || String(e), "err"); }
+};
+$("btnBatchSetAtomic").onclick = async () => {
+  try {
+    const items = parseBatchInput();
+    if (!items) { toolOut("batchOut", "请先填入 JSON 数据", "err"); return; }
+    const r = await api("/api/action/batch_set", "POST", { items, atomic: true });
+    toolOut("batchOut", `原子写入 ${r.result.applied}/${r.result.total} 全部成功`, "ok");
+    msg("原子写入完成"); await refresh();
+  } catch (e) { toolOut("batchOut", "原子写入已回滚：" + (e.message || e), "err"); }
+};
+$("btnBatchGet").onclick = async () => {
+  try {
+    const raw = $("batchItems").value.trim();
+    let addrs = null;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      addrs = Array.isArray(parsed) ? parsed.map(x => typeof x === "string" ? x : x.addr) : Object.keys(parsed);
+    }
+    const r = await api("/api/action/batch_get", "POST", { addrs });
+    const ok = r.result;
+    toolOut("batchOut", ok.values.map(v => `${v.addr} [${v.protocol}] = ${v.value}`).join("\n") +
+      (ok.errors.length ? "\n" + ok.errors.map(e => `✗ ${e.addr}: ${e.error}`).join("\n") : ""),
+      ok.errors.length ? "err" : "ok");
+  } catch (e) { toolOut("batchOut", e.message || String(e), "err"); }
+};
+$("btnFrameParse").onclick = async () => {
+  try {
+    const hex = $("frameHex").value.trim();
+    if (!hex) { toolOut("frameOut", "请先粘贴 Hex 报文", "err"); return; }
+    const r = await api("/api/action/frame_parse", "POST", { hex, apply: false });
+    const p = r.result.parsed;
+    const lines = [
+      `${p.protocol.toUpperCase()} · ${p.function_name || "未知功能"} · ${p.operation}`,
+      p.address !== undefined ? `地址: ${p.address}` : null,
+      p.quantity !== undefined ? `数量: ${p.quantity}` : null,
+      p.writes && p.writes.length ? `写操作: ${p.writes.map(w => w.addr + "=" + w.value).join(", ")}` : null,
+      p.reads && p.reads.length ? `读操作: ${p.reads.map(x => x.addr).join(", ")}` : null,
+      `原始: ${p.raw_hex}`,
+    ].filter(Boolean);
+    toolOut("frameOut", lines.join("\n"), "ok");
+  } catch (e) { toolOut("frameOut", e.message || String(e), "err"); }
+};
+$("btnFrameApply").onclick = async () => {
+  try {
+    const hex = $("frameHex").value.trim();
+    if (!hex) { toolOut("frameOut", "请先粘贴 Hex 报文", "err"); return; }
+    const r = await api("/api/action/frame_parse", "POST", { hex, apply: true });
+    const a = r.result.apply;
+    toolOut("frameOut", `报文回写 ${a.applied}/${a.items.length} 成功\n` +
+      a.items.map(x => `${x.ok ? "✓" : "✗"} ${x.addr}: ${x.ok ? x.current : x.error}`).join("\n"),
+      a.skipped ? "err" : "ok");
+    msg("报文回写完成"); await refresh();
+  } catch (e) { toolOut("frameOut", e.message || String(e), "err"); }
+};
+$("btnFrameBuild").onclick = async () => {
+  try {
+    const r = await api("/api/action/frame_build", "POST",
+      { protocol: "modbus", func: 5, unit_id: 1, address: 1, value: 1 });
+    $("frameHex").value = r.result.hex;
+    toolOut("frameOut", "已生成写单线圈示例帧，点“解析报文”查看结果", "ok");
+  } catch (e) { toolOut("frameOut", e.message || String(e), "err"); }
+};
+
 $("btnImport").onclick = () => $("cfgFile").click();
 $("cfgFile").onchange = async e => {
   const file = e.target.files[0]; if (!file) return;
