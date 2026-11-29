@@ -6,6 +6,7 @@
 
 - **双协议同时驱动**：S7（I/Q/M/DB 区）与 Modbus TCP（线圈 / 离散输入 / 保持 / 输入寄存器）可独立启停。
 - **信号操作**：脉冲（pulse）、置位（set）、配置导入导出、事件日志。
+- **自动变化**：方波翻转 / 递增计数 / 范围随机，按周期持续更新信号（计数与随机仅支持 HR/IR 寄存器）。
 - **界面**：浏览器 UI（单文件 HTML，无外部 CDN），三页签（全部 / S7 / Modbus），底部固定可折叠日志。
 - **扩展**：驱动 / 动作 / HTTP 路由统一注册表，支持 entry point 插件。
 - **分发**：Electron 壳 + PyInstaller 后端，Windows NSIS / portable 安装包；macOS / Linux 脚本齐备。
@@ -71,5 +72,5 @@ env -u ELECTRON_RUN_AS_NODE npx electron-builder --prepackaged "<abs>/dist-elect
 
 ## 文档索引
 
-- **对外接口契约**：`docs/对外接口契约.md` v1.0 —— 地址语法、配置 schema、HTTP API、错误码、对接示例。LES / 测试侧对接以此为准。
+- **对外接口契约**：`docs/对外接口契约.md` v1.1 —— 地址语法、配置 schema、HTTP API、自动变化规则、错误码、对接示例。LES / 测试侧对接以此为准。
 - **立项与技术选型**：`docs/立项评估-PLC信号模拟器独立项目.md` v2.0 —— 结论：项目独立、语言不必统一，**不做 Java 版**（连参照物 HslCommunication 的 Java 版都没有虚拟 PLC 服务端能力，走 Java 等于砍掉核心能力）；技术栈对齐落在 S7/Modbus 协议与 HTTP API 契约层。

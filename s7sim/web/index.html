@@ -159,7 +159,18 @@ details.ref[open] summary::after { content:"−"; }
 .tx input { width:62px; height:28px; padding:0 7px; font:600 12px var(--mono); text-align:center; }
 .tx-msg { margin-left:auto; font-size:12px; color:var(--accent); min-height:16px; }
 .tx-msg.err { color:var(--danger); font-weight:600; }
-.ch-head,.ch { display:grid; grid-template-columns:minmax(158px,1.15fr) minmax(110px,1.5fr) 58px 62px 196px;
+.autobar { flex:0 0 auto; display:flex; align-items:center; gap:7px; flex-wrap:wrap; padding:7px 15px;
+  background:var(--surface-2); border-bottom:1px solid var(--line); }
+.autobar .tx-label { color:var(--amber); }
+.autobar select, .autobar input { height:26px; padding:0 6px; font-size:11px; }
+.autobar select { max-width:150px; }
+.autobar input { width:64px; text-align:center; font-family:var(--mono); }
+.autobar .op { height:26px; }
+.auto-hint { font-size:10px; color:var(--ink-3); }
+.auto-tag { font:600 9px var(--mono); letter-spacing:.04em; padding:2px 5px; border-radius:2px;
+  color:var(--amber); background:var(--amber-soft); margin-left:5px; }
+.auto-tag.run { color:var(--signal-dark); background:var(--signal-glow); }
+.ch-head,.ch { display:grid; grid-template-columns:minmax(158px,1.15fr) minmax(110px,1.5fr) 58px 62px 242px;
   gap:10px; align-items:center; padding:0 15px; }
 .ch-head { flex:0 0 34px; height:34px; font:600 10px var(--mono); letter-spacing:.09em; color:var(--ink-3);
   background:var(--surface-2); border-bottom:1px solid var(--line); }
@@ -194,6 +205,8 @@ details.ref[open] summary::after { content:"−"; }
 .op svg { width:13px; height:13px; }
 .op.pulse { min-width:62px; color:var(--amber); }
 .op.pulse:hover { border-color:var(--amber); background:var(--amber-soft); }
+.op.auto { min-width:44px; font-size:10px; letter-spacing:.04em; color:var(--amber); }
+.op.auto:hover { border-color:var(--amber); background:var(--amber-soft); }
 .op.one:hover { color:var(--signal-dark); border-color:var(--signal); }
 .op.del { margin-left:auto; color:var(--ink-3); }
 .op.del:hover { color:var(--danger); border-color:var(--danger); background:var(--danger-soft); }
@@ -372,6 +385,24 @@ details.ref[open] summary::after { content:"−"; }
       </div>
       <span class="tx-msg" id="msg" role="status" aria-live="polite"></span>
     </div>
+    <div class="autobar">
+      <span class="tx-label">AUTO</span>
+      <select id="autoAddr" aria-label="自动规则地址"></select>
+      <select id="autoRule" aria-label="自动规则类型">
+        <option value="toggle">方波翻转</option>
+        <option value="counter">递增计数</option>
+        <option value="random">范围随机</option>
+      </select>
+      <label class="auto-hint">周期<input id="autoInterval" class="mono" value="500" title="毫秒">ms</label>
+      <label class="auto-hint" id="autoLblStart">起<input id="autoStart" class="mono" value="0"></label>
+      <label class="auto-hint" id="autoLblStop">止<input id="autoStop" class="mono" value="100"></label>
+      <label class="auto-hint" id="autoLblMin">下限<input id="autoMin" class="mono" value="0"></label>
+      <label class="auto-hint" id="autoLblMax">上限<input id="autoMax" class="mono" value="100"></label>
+      <button id="btnAutoStart" class="btn primary">启用</button>
+      <button id="btnAutoStop" class="btn danger">停用</button>
+      <button id="btnAutoStopAll" class="btn">全部停用</button>
+      <span class="auto-hint" id="autoListText"></span>
+    </div>
     <div class="ch-head" aria-hidden="true"><span>地址</span><span>名称</span><span>初值</span><span>当前</span><span>操作</span></div>
     <div id="rows"></div>
     <div class="add-row">
@@ -402,6 +433,7 @@ const ICON_PULSE = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="tr
    若从 DOM 收集配置，切页后会漏掉未渲染协议并清空其信号。 */
 let allSignals = [], cachedKey = "", activeTab = "all", cfgCache = null, lastSeq = 0;
 let protoStates = { s7: { available:false, running:false }, modbus: { available:false, running:false } };
+let autoTasks = [];
 /* 用户编辑过的配置字段打脏标记，避免 500ms 轮询把未保存的修改刷回服务器值。
    保存 / 应用 / 导入成功后清空。 */
 const dirtyFields = new Set();
@@ -531,6 +563,7 @@ function renderTable() {
     const ops = document.createElement("div"); ops.className = "ch-ops";
     ops.innerHTML =
       '<button class="op pulse" data-act="pulse" title="发脉冲" aria-label="发脉冲 ' + esc(s.addr) + '">' + ICON_PULSE + ' 脉冲</button>' +
+      '<button class="op auto" data-act="auto" title="设为自动规则地址" aria-label="自动规则 ' + esc(s.addr) + '">AUTO</button>' +
       '<button class="op one" data-act="on" title="置 1" aria-label="置1 ' + esc(s.addr) + '">1</button>' +
       '<button class="op" data-act="off" title="置 0" aria-label="置0 ' + esc(s.addr) + '">0</button>' +
       '<button class="op del" data-act="del" title="删除" aria-label="删除 ' + esc(s.addr) + '">×</button>';
@@ -538,6 +571,54 @@ function renderTable() {
   });
   $("sigCount").textContent = list.length + " CH";
 }
+/* ---------- 自动变化规则 ---------- */
+const isRegAddr = a => /^(HR|IR)\d+$/i.test(String(a).trim());
+function syncAutoAddrOptions() {
+  const sel = $("autoAddr"), keep = sel.value;
+  sel.innerHTML = "";
+  allSignals.forEach(s => {
+    const o = document.createElement("option");
+    o.value = s.addr; o.textContent = s.addr + (s.name && s.name !== s.addr ? " · " + s.name : "");
+    sel.appendChild(o);
+  });
+  if (keep && allSignals.some(s => s.addr === keep)) sel.value = keep;
+  syncAutoRuleHint();
+}
+function syncAutoRuleHint() {
+  const rule = $("autoRule").value, reg = isRegAddr($("autoAddr").value);
+  const show = { Start: rule === "counter", Stop: rule === "counter", Min: rule === "random", Max: rule === "random" };
+  Object.keys(show).forEach(k => { $("autoLbl" + k).hidden = !show[k]; });
+  if (rule !== "toggle" && !reg) msg("该规则仅支持 HR/IR 寄存器地址", true);
+}
+function renderAutoTasks() {
+  autoTasks.forEach(t => {
+    const row = rowOf(t.addr); if (!row) return;
+    let tag = row.querySelector(".auto-tag");
+    if (!tag) { tag = document.createElement("span"); tag.className = "auto-tag"; row.querySelector(".ch-addr").appendChild(tag); }
+    tag.textContent = "AUTO " + t.rule + " ×" + t.ticks;
+    tag.classList.toggle("run", !!t.running);
+  });
+  document.querySelectorAll(".ch .auto-tag").forEach(tag => {
+    const addr = tag.closest(".ch").dataset.addr;
+    if (!autoTasks.some(t => t.addr === addr && t.running)) tag.remove();
+  });
+  $("autoListText").textContent = autoTasks.length ? (autoTasks.length + " 项运行中") : "";
+}
+function autoParams() {
+  const rule = $("autoRule").value;
+  const p = { interval_ms: Number($("autoInterval").value) };
+  if (rule === "counter") { p.start = Number($("autoStart").value); p.stop = Number($("autoStop").value); p.step = 1; }
+  if (rule === "random") { p.min = Number($("autoMin").value); p.max = Number($("autoMax").value); }
+  return p;
+}
+$("autoRule").onchange = syncAutoRuleHint;
+$("autoAddr").onchange = syncAutoRuleHint;
+$("btnAutoStart").onclick = () => doAction("/api/action/auto_start", {
+  addr: $("autoAddr").value, rule: $("autoRule").value, ...autoParams()
+});
+$("btnAutoStop").onclick = () => doAction("/api/action/auto_stop", { addr: $("autoAddr").value });
+$("btnAutoStopAll").onclick = () => doAction("/api/action/auto_stop", {});
+
 function updateCurrent(signals) {
   signals.forEach(s => {
     const row = rowOf(s.addr); if (!row) return;
@@ -580,11 +661,13 @@ async function refresh() {
     setVal("areaSizeS7", srv.area_size);
     setVal("width", st.config.pulse.width_ms); setVal("gap", st.config.pulse.gap_ms); setVal("count", st.config.pulse.count);
     const incoming = st.signals, key = incoming.map(s => s.addr).join("|");
-    if (key !== cachedKey) { cachedKey = key; allSignals = incoming.map(s => ({ ...s })); renderTable(); }
+    if (key !== cachedKey) { cachedKey = key; allSignals = incoming.map(s => ({ ...s })); renderTable(); syncAutoAddrOptions(); }
     else {
       incoming.forEach(s => { const t = allSignals.find(x => x.addr === s.addr); if (t) t.current = s.current; });
       updateCurrent(incoming);
     }
+    autoTasks = st.auto_tasks || [];
+    renderAutoTasks();
     $("cntAll").textContent = allSignals.length;
     $("cntS7").textContent = allSignals.filter(s => protoOf(s.addr) === "s7").length;
     $("cntMb").textContent = allSignals.filter(s => protoOf(s.addr) === "modbus").length;
@@ -640,6 +723,9 @@ $("rows").onclick = e => {
   if (act === "pulse") {
     optimistic(addr, 1);
     doAction("/api/action/pulse", { addr, count:Number($("count").value), width_ms:Number($("width").value), gap_ms:Number($("gap").value) });
+  } else if (act === "auto") {
+    $("autoAddr").value = addr; syncAutoRuleHint();
+    msg("已选中 " + addr + "，设置规则后点启用");
   } else if (act === "on") { optimistic(addr, 1); doAction("/api/action/set", { addr, value:1 }); }
   else if (act === "off") { optimistic(addr, 0); doAction("/api/action/set", { addr, value:0 }); }
   else if (act === "del") {

@@ -8,6 +8,7 @@ from typing import Any
 
 from . import actions  # noqa: F401  触发内置动作注册
 from .address import parse_address
+from .auto import AutoManager
 from .config import AppConfig
 from .events import EventBus
 from .registry import ACTION_REGISTRY, DRIVER_REGISTRY
@@ -27,6 +28,7 @@ class S7Engine:
         self.bus = bus or EventBus()
         self.running = False
         self.driver = self._new_driver()
+        self.auto = AutoManager(self.driver, self.bus.publish, self.log)
 
     def _new_driver(self):
         factory = DRIVER_REGISTRY.get(self.driver_name)
@@ -83,19 +85,27 @@ class S7Engine:
                 self.start_protocol(name)
 
     def stop(self) -> None:
-        """停止全部协议（兼容旧 API）。"""
+        """停止全部协议（兼容旧 API）。自动规则随协议停止一并清理。"""
         for name in ("s7", "modbus"):
             if self.protocol_status().get(name, {}).get("running"):
                 self.stop_protocol(name)
+        if self.auto.has_active():
+            self.auto.stop_all()
+            self.log("[auto] 协议已全部停止，自动规则已清理")
 
     def apply_config(self, data: AppConfig | dict[str, Any]) -> None:
         cfg = data if isinstance(data, AppConfig) else AppConfig.from_dict(data)
         was = {k: v["running"] for k, v in self.protocol_status().items()}
         if any(was.values()):
             self.driver.stop()
+        # driver 即将重建，旧任务持有的写入引用会失效，必须先停
+        if self.auto.has_active():
+            self.auto.stop_all()
+            self.log("[auto] 配置变更，自动规则已清理")
         self.config = cfg
         self.driver_name = cfg.driver
         self.driver = self._new_driver()
+        self.auto.rebind(self.driver)
         for name, running in was.items():
             if running and self.protocol_status().get(name, {}).get("available"):
                 impl = getattr(self.driver, "start_protocol", None)
@@ -131,9 +141,10 @@ class S7Engine:
 
     def status(self) -> dict[str, Any]:
         signals = []
+        read_value = getattr(self.driver, "read_value", self.driver.read)
         for signal in self.config.signals:
             try:
-                current = int(self.driver.read(signal.addr))
+                current = int(read_value(signal.addr))
             except Exception:
                 current = 0
             signals.append(
@@ -153,4 +164,5 @@ class S7Engine:
             "signals": signals,
             "driver": driver_info,
             "actions": ACTION_REGISTRY.names(),
+            "auto_tasks": self.auto.list(),
         }

@@ -81,6 +81,10 @@ class Snap7ServerDriver:
         with self.lock:
             return bool(get_bool(buf, byte, bit))
 
+    def read_value(self, addr: str) -> int:
+        """S7 全是位地址，数值即 0/1。"""
+        return int(self.read(addr))
+
     def write(self, addr: str, value: int) -> None:
         buf, byte, bit = self._locate(addr)
         with self.lock:
@@ -139,6 +143,11 @@ class ModbusDriver:
     def read(self, addr: str) -> bool:
         key = self._locate(addr)
         return bool(self.store.get(key[0], key[1]))
+
+    def read_value(self, addr: str) -> int:
+        """寄存器地址返回原始整数；线圈/离散输入返回 0/1。"""
+        key = self._locate(addr)
+        return int(self.store.get(key[0], key[1]))
 
     def write(self, addr: str, value: int) -> None:
         key = self._locate(addr)
@@ -214,6 +223,9 @@ class BothDriver:
 
     def read(self, addr: str) -> bool:
         return self._pick(addr).read(addr)
+
+    def read_value(self, addr: str) -> int:
+        return self._pick(addr).read_value(addr)
 
     def write(self, addr: str, value: int) -> None:
         self._pick(addr).write(addr, value)

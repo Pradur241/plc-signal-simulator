@@ -44,3 +44,26 @@ def set_value(engine, addr: str, value: int) -> dict:
     engine.bus.publish("signal", addr=addr, value=value)
     engine.log(f"[action] {addr} = {value}")
     return {"action": "set", "addr": addr, "value": value}
+
+
+@ACTION_REGISTRY.register("auto_start")
+def auto_start(engine, addr: str, rule: str, **params) -> dict:
+    if addr not in {s.addr for s in engine.config.signals}:
+        raise ValueError(f"{addr} 不在当前信号表中，请先在配置中添加")
+    task = engine.auto.start(addr, rule, params)
+    return {"action": "auto_start", **task}
+
+
+@ACTION_REGISTRY.register("auto_stop")
+def auto_stop(engine, addr: str | None = None) -> dict:
+    if addr:
+        task = engine.auto.stop(addr)
+        return {"action": "auto_stop", **task}
+    count = engine.auto.stop_all()
+    return {"action": "auto_stop", "all": True, "stopped": count}
+
+
+@ACTION_REGISTRY.register("auto_list")
+def auto_list(engine) -> dict:
+    tasks = engine.auto.list()
+    return {"action": "auto_list", "tasks": tasks, "count": len(tasks)}
