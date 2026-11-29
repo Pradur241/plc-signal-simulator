@@ -906,14 +906,14 @@ function renderProbeFrames() {
 }
 async function loadProbeFrames() {
   if (!probeSid) { probeFrames = []; renderProbeFrames(); return; }
-  try { const r = await api("/api/action/probe_frames", "POST", { session_id: probeSid }); probeFrames = r.frames || []; }
+  try { const r = await api("/api/action/probe_frames", "POST", { session_id: probeSid }); probeFrames = (r.result && r.result.frames) || []; }
   catch (e) { probeFrames = []; }
   renderProbeFrames();
 }
 async function syncProbeSessions() {
   try {
     const r = await api("/api/action/probe_list", "POST", {});
-    probeSessions = r.sessions || [];
+    probeSessions = (r.result && r.result.sessions) || [];
     if (!probeSessions.some(s => s.id === probeSid)) probeSid = probeSessions.length ? probeSessions[0].id : "";
     renderProbeSessions();
   } catch (e) { /* 静默：轮询失败不打断界面 */ }
@@ -922,14 +922,15 @@ async function syncProbeSessions() {
 $("btnProbeConnect").onclick = async () => {
   try {
     const r = await api("/api/action/probe_connect", "POST", probeParams());
-    probeSid = r.id; probeOK('<span class="k">已连接</span> <span class="v">' + esc(r.id) + '</span> · ' + esc(r.protocol) + ' ' + esc(r.host) + ':' + r.port);
+    const c = r.result;
+    probeSid = c.id; probeOK('<span class="k">已连接</span> <span class="v">' + esc(c.id) + '</span> · ' + esc(c.protocol) + ' ' + esc(c.host) + ':' + c.port);
     await syncProbeSessions();
   } catch (e) { probeErr(e); }
 };
 $("btnProbeDisconnect").onclick = async () => {
   try {
     const r = await api("/api/action/probe_disconnect", "POST", {});
-    probeSid = ""; probeFrames = []; probeOK('<span class="k">已断开</span> <span class="v">' + r.count + '</span> 个会话');
+    probeSid = ""; probeFrames = []; probeOK('<span class="k">已断开</span> <span class="v">' + r.result.count + '</span> 个会话');
     await syncProbeSessions(); renderProbeFrames();
   } catch (e) { probeErr(e); }
 };
@@ -937,8 +938,9 @@ $("btnProbeRead").onclick = async () => {
   if (!probeSid) { probeErr(new Error("请先连接并选择会话")); return; }
   try {
     const r = await api("/api/action/probe_read", "POST", { session_id: probeSid, addr: $("prAddr").value.trim(), count: Number($("prCount").value) });
-    const v = Array.isArray(r.value) ? "[" + r.value.join(", ") + "]" : r.value;
-    probeOK('<span class="k">' + esc(r.addr) + ' =</span> <span class="v">' + esc(v) + '</span> <span class="k">· ' + esc(r.raw_hex || "") + '</span>');
+    const d = r.result;
+    const v = Array.isArray(d.value) ? "[" + d.value.join(", ") + "]" : d.value;
+    probeOK('<span class="k">' + esc(d.addr) + ' =</span> <span class="v">' + esc(v) + '</span> <span class="k">· ' + esc(d.raw_hex || "") + '</span>');
     await loadProbeFrames();
   } catch (e) { probeErr(e); }
 };
@@ -946,7 +948,7 @@ $("btnProbeWrite").onclick = async () => {
   if (!probeSid) { probeErr(new Error("请先连接并选择会话")); return; }
   try {
     const r = await api("/api/action/probe_write", "POST", { session_id: probeSid, addr: $("prAddr").value.trim(), value: Number($("prValue").value) });
-    probeOK('<span class="k">已写</span> <span class="v">' + esc(r.addr) + ' = ' + esc(r.value) + '</span>');
+    probeOK('<span class="k">已写</span> <span class="v">' + esc(r.result.addr) + ' = ' + esc(r.result.value) + '</span>');
     await loadProbeFrames();
   } catch (e) { probeErr(e); }
 };
