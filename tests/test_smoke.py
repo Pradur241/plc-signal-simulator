@@ -60,7 +60,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_versioned_config_file(self):
         cfg = AppConfig.from_file(ROOT / "bin" / "signals.gui.json")
-        self.assertEqual(cfg.server.port, 1102)
+        self.assertEqual(cfg.server.port, 102)
         self.assertEqual(cfg.driver, "both")
         self.assertEqual(cfg.server.modbus_port, 5020)
         self.assertEqual(len(cfg.signals), 9)

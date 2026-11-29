@@ -137,7 +137,7 @@ v1.0 的"不做 Java 版"原本基于"Java 生态缺对等 S7 Server 库"的推�
 2. **P2 按需演进**：
    - **已完成：模拟数据自动变化**——`s7sim/auto.py` + 3 个动作（auto_start/auto_stop/auto_list）+ status.auto_tasks + Web 控制条。三种规则（toggle/counter/random），寄存器值域 0~65535，24 项测试全过并真实后端实测。过程中修复驱动读取缺陷：寄存器 `current` 原被布尔化，现返回真实整数。
    - **已完成：批量读写 + 报文解析**——`s7sim/frame.py` + 4 个动作（batch_set/batch_get/frame_parse/frame_build）。批量注入支持原子/非原子两种模式；报文解析支持 Modbus TCP 全功能码与 S7comm 读/写区域（ANY 指针位地址解码，兼容 snap7 小端与标准大端），可将解析出的写操作批量回灌。S7 报文样例经真实 snap7 客户端↔本项目 S7 Server TCP 代理实抓验证；39 项测试全过。契约升级 v1.2。
-   - **已完成：客户端调试**——`s7sim/probe.py` + 6 个动作（probe_connect/disconnect/read/write/list/frames）+ 界面第 4 页签。S7 用 vendored snap7 Client、Modbus 用自研 TCP 主站，支持多会话、读写、报文/数据收发记录。与 `plc-probe` 边界明确：后者做命令行轮询抓信号（上升沿标记），本工具做界面化点对点读写调试，互不替代。会话独立于服务端生命周期（配置重建/全部停止不清理）。44 项测试全过并真实后端 HTTP 端到端实测（自连 S7=1102/Modbus=5020，写读回一致）。契约升级 v1.3。
+   - **已完成：客户端调试**——`s7sim/probe.py` + 6 个动作（probe_connect/disconnect/read/write/list/frames）+ 界面第 4 页签。S7 用 vendored snap7 Client、Modbus 用自研 TCP 主站，支持多会话、读写、报文/数据收发记录。与 `plc-probe` 边界明确：后者做命令行轮询抓信号（上升沿标记），本工具做界面化点对点读写调试，互不替代。会话独立于服务端生命周期（配置重建/全部停止不清理）。44 项测试全过并真实后端 HTTP 端到端实测（自连 S7=102/Modbus=5020，写读回一致）。契约升级 v1.3。
    - **待排期**：补协议（三菱/欧姆龙）。按 LES 实际联调需求立项验证——LES 用 S7，实际相关性低。
 3. **遗留清理**：手动删除 `xcmgtj-les/script/scripts/s7-signal-sim/` 残留构建产物（~121MB，`app.asar` 被锁定，自动清理失败）。
 

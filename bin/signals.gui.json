@@ -2,7 +2,7 @@
   "version": 1,
   "driver": "both",
   "server": {
-    "port": "1102",
+    "port": "102",
     "bind_ip": "0.0.0.0",
     "area_size": "4096",
     "http_enabled": true,

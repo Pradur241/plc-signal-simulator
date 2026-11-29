@@ -12,7 +12,7 @@ from .address import parse_address
 
 @dataclass
 class ServerConfig:
-    port: int = 1102
+    port: int = 102
     bind_ip: str = "0.0.0.0"
     area_size: int = 4096
     http_enabled: bool = True
@@ -58,7 +58,7 @@ class AppConfig:
         server_raw = data.get("server") or {}
         pulse_raw = data.get("pulse") or {}
         server = ServerConfig(
-            port=int(server_raw.get("port", 1102)),
+            port=int(server_raw.get("port", 102)),
             bind_ip=str(server_raw.get("bind_ip", "0.0.0.0")),
             area_size=int(server_raw.get("area_size", 4096)),
             http_enabled=bool(server_raw.get("http_enabled", True)),

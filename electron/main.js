@@ -27,15 +27,28 @@ function configFile() {
   const dir = app.getPath('userData');
   fs.mkdirSync(dir, { recursive: true });
   const target = path.join(dir, 'signals.gui.json');
+  const src = DEV
+    ? path.join(__dirname, '..', 'bin', 'signals.gui.json')
+    : path.join(process.resourcesPath, 'config', 'signals.gui.json');
   if (!fs.existsSync(target)) {
-    const src = DEV
-      ? path.join(__dirname, '..', 'bin', 'signals.gui.json')
-      : path.join(process.resourcesPath, 'config', 'signals.gui.json');
     try {
       fs.copyFileSync(src, target);
     } catch (err) {
       // 复制失败时由后端使用内置默认信号
       console.warn('[shell] 配置文件复制失败:', err.message);
+    }
+  } else {
+    // 迁移：S7 虚拟服务端默认端口由旧值 1102 升级为 102。
+    // 仅迁移恰好等于旧默认值的情况，不覆盖用户自定义的其他端口。
+    try {
+      const cfg = JSON.parse(fs.readFileSync(target, 'utf8'));
+      if (cfg.server && String(cfg.server.port) === '1102') {
+        cfg.server.port = '102';
+        fs.writeFileSync(target, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+        console.warn('[shell] 已迁移 S7 端口 1102 -> 102');
+      }
+    } catch (err) {
+      console.warn('[shell] 配置迁移检查跳过:', err.message);
     }
   }
   return target;
