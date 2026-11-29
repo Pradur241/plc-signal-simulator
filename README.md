@@ -1,6 +1,26 @@
 # PLC Signal Simulator
 
+**版本 0.2.0** · Python 3.10+ · MIT License · 支持 Windows / macOS / Linux
+
 跨平台的工业信号模拟器。它把自身伪装成一台 PLC（S7 Server + Modbus TCP 从站），持续向上位系统输出可控信号，用于协议联调、自动化测试与现场问题复现；同时内置客户端调试能力，可对真实 PLC 做点对点读写。既能作为开箱即用的桌面工具，也能作为 Python 库嵌入测试框架。
+
+## 界面预览
+
+**全部信号** —— 全局启停与状态总览，信号矩阵支持置位、脉冲、AUTO 自动变化：
+
+![全部信号页](docs/screenshots/01-overview.png)
+
+**S7 服务端** —— 独立配置端口、绑定 IP、区域大小，可单独启停：
+
+![S7 页](docs/screenshots/02-s7.png)
+
+**Modbus TCP 从站** —— 独立配置端口与单元号：
+
+![Modbus 页](docs/screenshots/03-modbus.png)
+
+**客户端调试** —— 连接真实 PLC 读写信号，显示收发报文与多会话记录：
+
+![客户端调试页](docs/screenshots/04-client.png)
 
 - **零外部运行依赖**：S7/Modbus 协议栈均为纯 Python 实现并随源码附带，无需安装系统级协议库。
 - **双协议一体**：既是虚拟 PLC 服务端，也是真实 PLC 客户端。
@@ -8,6 +28,7 @@
 
 ## 目录
 
+- [界面预览](#界面预览)
 - [特性](#特性)
 - [快速开始](#快速开始)
 - [界面导览](#界面导览)
@@ -307,6 +328,15 @@ PYTHONPATH=".;./vendor" python -m unittest discover -s tests -v
 
 - `docs/对外接口契约.md`：地址语法、配置 schema、HTTP API、动作定义、错误码与对接示例。对接方以此为准。
 
+## 版本历史
+
+| 版本 | 主要内容 |
+|---|---|
+| 0.2.0 | 双协议同时驱动与独立启停、自动变化规则、批量读写与报文解析、客户端调试；默认 S7 端口对齐到 102 |
+| 0.1.0 | 初始版本：S7 虚拟服务端、Web 配置界面、脉冲与置位、事件日志 |
+
+版本号同步定义在 `pyproject.toml` 与 `electron/package.json`，并作为 git tag（`v0.2.0`）标记发布点。
+
 ## 许可证
 
-MIT License。
+MIT License。详见 `LICENSE`。
