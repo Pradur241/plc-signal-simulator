@@ -1,0 +1,2 @@
+# S7 协议库已 vendor 到 vendor/snap7 + vendor/s7（纯 Python 实现），无需外部依赖。
+# 开发工具按需单独安装：pip install pyinstaller

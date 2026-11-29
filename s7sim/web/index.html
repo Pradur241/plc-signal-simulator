@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIGNAL FORGE · S7 / Modbus 信号模拟器</title>
+<style>
+/* ============ Design tokens ============ */
+:root {
+  --bg:#eef1ef; --surface:#fafbf9; --surface-2:#ffffff; --inset:#e9ede9;
+  --line:#d5dbd5; --line-strong:#b9c2ba;
+  --ink:#1b2621; --ink-2:#536058; --ink-3:#8a958d;
+  --accent:#0d6d63; --accent-ink:#ffffff; --accent-soft:#dcefeb;
+  --signal:#18a558; --signal-dark:#128043; --signal-glow:#18a55833;
+  --amber:#a7680b; --amber-soft:#fbefda;
+  --danger:#b23a30; --danger-soft:#fae9e6;
+  --term-bg:#121719; --term-ink:#c8d6cf; --term-time:#5e8f7f;
+  --mono:"JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --sans:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+  --r:4px; --ease:cubic-bezier(.22,1,.36,1);
+  --shadow:0 1px 2px rgba(27,38,33,.06),0 6px 18px rgba(27,38,33,.04);
+}
+html[data-theme="dark"] {
+  --bg:#151a1b; --surface:#1d2425; --surface-2:#232b2c; --inset:#121718;
+  --line:#323d3d; --line-strong:#475452;
+  --ink:#e7efea; --ink-2:#a9b7b0; --ink-3:#75847d;
+  --accent:#4fd1c0; --accent-ink:#0b1514; --accent-soft:#173a36;
+  --signal:#4ade80; --signal-dark:#22c55e; --signal-glow:#4ade8033;
+  --amber:#fbbf24; --amber-soft:#3a2e17;
+  --danger:#f87171; --danger-soft:#3d2020;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 22px rgba(0,0,0,.22);
+}
+* { box-sizing:border-box; }
+html,body { height:100%; }
+body { margin:0; background:var(--bg); color:var(--ink); font:13px/1.5 var(--sans); -webkit-font-smoothing:antialiased;
+  display:flex; flex-direction:column; overflow:hidden; }
+button,input,select { font:inherit; }
+button:focus-visible,input:focus-visible,select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+/* ============ Top bar ============ */
+.topbar { height:62px; flex:0 0 62px; display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:0 22px; background:var(--surface); border-bottom:1px solid var(--line-strong);
+  box-shadow:var(--shadow); position:relative; z-index:3; }
+.brand { display:flex; align-items:center; gap:12px; min-width:0; }
+.brand-mark { width:36px; height:36px; flex:0 0 auto; display:grid; place-items:center; border-radius:var(--r);
+  background:var(--accent); color:var(--accent-ink); box-shadow:inset 0 0 0 1px rgba(255,255,255,.14); }
+.brand-mark svg { width:24px; height:24px; }
+.brand-txt { display:flex; flex-direction:column; line-height:1.2; min-width:0; }
+.brand-txt strong { font:700 14px var(--mono); letter-spacing:.16em; }
+.brand-txt span { font-size:11px; color:var(--ink-3); letter-spacing:.04em; margin-top:3px; }
+.topmeta { display:flex; align-items:center; gap:14px; }
+.run-state { display:inline-flex; align-items:center; gap:8px; padding:5px 11px; border:1px solid var(--line);
+  border-radius:20px; background:var(--surface-2); font-size:12px; color:var(--ink-2); }
+.state-led { width:9px; height:9px; border-radius:50%; background:var(--line-strong);
+  box-shadow:0 0 0 3px rgba(120,130,120,.1); transition:background .2s var(--ease),box-shadow .2s var(--ease); }
+.run-state.on { color:var(--signal-dark); border-color:var(--signal-glow); }
+.run-state.on .state-led { background:var(--signal); box-shadow:0 0 0 3px var(--signal-glow),0 0 9px var(--signal);
+  animation:breathe 2.4s ease-in-out infinite; }
+.clock { font:500 12px var(--mono); color:var(--ink-3); font-variant-numeric:tabular-nums; }
+.icon-btn { width:32px; height:32px; padding:0; display:grid; place-items:center; border:1px solid var(--line);
+  border-radius:var(--r); background:var(--surface-2); color:var(--ink-2); cursor:pointer; transition:color .15s,border-color .15s; }
+.icon-btn:hover { color:var(--accent); border-color:var(--accent); }
+.icon-btn svg { width:16px; height:16px; }
+html:not([data-theme="dark"]) .ico-moon { display:none; }
+html[data-theme="dark"] .ico-sun { display:none; }
+
+/* ============ Protocol tabs ============ */
+.tabs { flex:0 0 43px; display:flex; align-items:stretch; gap:2px; padding:0 22px; background:var(--surface);
+  border-bottom:1px solid var(--line-strong); overflow-x:auto; }
+.tab { position:relative; flex:0 0 auto; height:43px; padding:0 17px; border:none; background:transparent;
+  color:var(--ink-2); cursor:pointer; font-size:12px; font-weight:500;
+  display:inline-flex; align-items:center; gap:8px; transition:color .15s; }
+.tab:hover { color:var(--accent); }
+.tab.active { color:var(--accent); font-weight:600; }
+.tab.active::after { content:""; position:absolute; left:12px; right:12px; bottom:-1px; height:2px; background:var(--accent); }
+.tab-dot { width:7px; height:7px; border-radius:50%; background:var(--line-strong); flex:0 0 auto;
+  transition:background .2s,box-shadow .2s; }
+.tab-dot.on { background:var(--signal); box-shadow:0 0 7px var(--signal); }
+.tab-cnt { font:600 10px var(--mono); padding:1px 6px; border-radius:9px; background:var(--inset); color:var(--ink-3); }
+.tab.active .tab-cnt { background:var(--accent-soft); color:var(--accent); }
+
+/* ============ Workspace ============ */
+.workspace { flex:1 1 auto; min-height:0; display:grid;
+  grid-template-columns:296px minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) var(--log-h,168px);
+  gap:12px; align-items:stretch;
+  max-width:1440px; width:100%; margin:0 auto; padding:14px 22px 16px; }
+.workspace.log-collapsed { --log-h:38px; }
+.panel { display:flex; flex-direction:column; min-height:0; background:var(--surface);
+  border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); overflow:hidden; }
+.panel-head { flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:9px 15px; background:var(--surface-2);
+  border-bottom:1px solid var(--line); }
+.panel-idx { font:700 11px var(--mono); color:var(--accent); letter-spacing:.06em; }
+.panel-head h2 { font-size:13px; font-weight:600; margin:0; letter-spacing:.02em; }
+.panel-tag { margin-left:auto; font:10px var(--mono); letter-spacing:.08em; color:var(--ink-3); }
+.panel-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:15px; }
+.hidden { display:none !important; }
+
+/* ============ Controls ============ */
+.field { display:flex; flex-direction:column; gap:5px; margin-bottom:12px; }
+.field > label { font-size:11px; color:var(--ink-3); letter-spacing:.04em; }
+input,select { height:32px; padding:0 9px; border:1px solid var(--line-strong); border-radius:var(--r);
+  background:var(--surface-2); color:var(--ink); transition:border-color .15s,box-shadow .15s; }
+input:hover,select:hover { border-color:var(--accent); }
+input:focus,select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+input.mono,select.mono { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+.grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.btn { height:32px; padding:0 12px; border:1px solid var(--line-strong); border-radius:var(--r);
+  background:var(--surface-2); color:var(--ink); cursor:pointer; transition:background .15s,border-color .15s,color .15s,transform .15s var(--ease); }
+.btn:hover { border-color:var(--accent); color:var(--accent); }
+.btn:active { transform:translateY(1px); }
+.btn.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:600; }
+.btn.primary:hover { background:var(--signal-dark); border-color:var(--signal-dark); color:#fff; }
+.btn:disabled { opacity:.45; cursor:not-allowed; pointer-events:none; }
+.btn.danger { color:var(--danger); }
+.btn.danger:hover { border-color:var(--danger); background:var(--danger-soft); }
+.btn-block { width:100%; }
+.btn-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:4px 0 8px; }
+.btn-row .btn { width:100%; }
+.rule { height:1px; background:var(--line); margin:14px 0; position:relative; }
+.rule::after { content:""; position:absolute; left:0; top:0; width:26px; height:1px; background:var(--accent); }
+.field-row { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+.field-row .btn { padding:0 4px; font-size:12px; }
+.hazard { margin-top:15px; height:5px; border-radius:2px; opacity:.42;
+  background:repeating-linear-gradient(45deg,var(--amber) 0 5px,transparent 5px 10px); }
+.note { font-size:11px; line-height:1.65; color:var(--ink-3); margin:10px 0 0; }
+.proto-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.proto-name { font:600 12px var(--mono); letter-spacing:.06em; color:var(--accent); }
+.proto-state { font:10px var(--mono); color:var(--ink-3); }
+.proto-state.on { color:var(--signal-dark); }
+.overview { display:flex; flex-direction:column; gap:8px; }
+.ov-item { display:flex; align-items:center; gap:8px; padding:9px 10px; border:1px solid var(--line);
+  border-radius:var(--r); background:var(--surface-2); font-size:11px; transition:border-color .2s; }
+.ov-item.running { border-color:var(--signal-glow); }
+.ov-item b { font:600 11px var(--mono); letter-spacing:.04em; color:var(--ink-2); }
+.ov-item .ov-state { margin-left:auto; color:var(--ink-3); }
+.ov-item.running .ov-state { color:var(--signal-dark); font-weight:600; }
+details.ref { margin-top:14px; border:1px solid var(--line); border-radius:var(--r); background:var(--surface-2); }
+details.ref summary { cursor:pointer; padding:8px 10px; font-size:11px; color:var(--ink-2); list-style:none;
+  display:flex; align-items:center; justify-content:space-between; }
+details.ref summary::-webkit-details-marker { display:none; }
+details.ref summary::after { content:"+"; font:600 14px var(--mono); color:var(--accent); }
+details.ref[open] summary::after { content:"−"; }
+.ref-body { padding:0 10px 10px; font-size:11px; line-height:1.7; color:var(--ink-2); }
+.ref-body b { color:var(--ink); font-weight:600; }
+.ref-body code { font-family:var(--mono); color:var(--accent); background:var(--inset); padding:1px 4px; border-radius:2px; }
+.ref-body ul { margin:6px 0 0; padding-left:16px; }
+.ref-body li { margin-bottom:5px; }
+
+/* ============ Signal matrix ============ */
+.tab-notice { flex:0 0 auto; margin:0; padding:8px 15px; font-size:11px; line-height:1.6;
+  color:var(--amber); background:var(--amber-soft); border-bottom:1px solid var(--line); }
+.tab-notice[hidden] { display:none; }
+.toolbar { flex:0 0 auto; display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding:10px 15px;
+  background:var(--inset); border-bottom:1px solid var(--line); }
+.tx { display:flex; align-items:center; gap:7px; }
+.tx-label { font:600 10px var(--mono); letter-spacing:.1em; color:var(--ink-3); margin-right:2px; }
+.tx label { display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--ink-2); }
+.tx input { width:62px; height:28px; padding:0 7px; font:600 12px var(--mono); text-align:center; }
+.tx-msg { margin-left:auto; font-size:12px; color:var(--accent); min-height:16px; }
+.tx-msg.err { color:var(--danger); font-weight:600; }
+.ch-head,.ch { display:grid; grid-template-columns:minmax(158px,1.15fr) minmax(110px,1.5fr) 58px 62px 196px;
+  gap:10px; align-items:center; padding:0 15px; }
+.ch-head { flex:0 0 34px; height:34px; font:600 10px var(--mono); letter-spacing:.09em; color:var(--ink-3);
+  background:var(--surface-2); border-bottom:1px solid var(--line); }
+.ch-head span:nth-child(3),.ch-head span:nth-child(4) { text-align:center; }
+.ch { min-height:47px; border-bottom:1px solid var(--line); transition:background .15s; }
+.ch:last-child { border-bottom:none; }
+.ch:hover { background:var(--surface-2); }
+.ch[data-init="1"] .svalue { color:var(--accent); }
+.ch-addr { display:flex; align-items:center; gap:10px; min-width:0; }
+.ch-addr code { font:600 12px var(--mono); letter-spacing:.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.proto-pill { font:600 9px var(--mono); letter-spacing:.05em; padding:1px 5px; border-radius:2px; flex:0 0 auto; }
+.proto-pill.s7 { color:var(--accent); background:var(--accent-soft); }
+.proto-pill.mb { color:var(--amber); background:var(--amber-soft); }
+.led { position:relative; flex:0 0 auto; width:15px; height:15px; border-radius:50%;
+  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.85),transparent 58%),var(--inset);
+  border:1px solid var(--line-strong); box-shadow:inset 0 1px 3px rgba(0,0,0,.22);
+  transition:background .18s var(--ease),box-shadow .18s var(--ease),border-color .18s; }
+.led.on { background:radial-gradient(circle at 32% 28%,#fff,transparent 52%),var(--signal);
+  border-color:var(--signal-dark); box-shadow:0 0 0 2px var(--signal-glow),0 0 11px 1px var(--signal-glow),inset 0 1px 2px rgba(255,255,255,.35); }
+.ch-name input { width:100%; height:28px; border-color:transparent; background:transparent; font-size:12px; }
+.ch-name input:hover { border-color:var(--line); }
+.svalue { width:56px; height:28px; padding:0 4px; text-align:center; font:600 12px var(--mono); }
+.cur { display:inline-block; min-width:32px; padding:3px 7px; text-align:center; border-radius:3px;
+  font:600 12px var(--mono); color:var(--ink-3); background:var(--inset); border:1px solid var(--line);
+  transition:color .18s,background .18s,border-color .18s; }
+.cur.on { color:var(--signal-dark); background:var(--accent-soft); border-color:var(--signal-glow); }
+.ch-ops { display:flex; gap:5px; }
+.op { height:28px; min-width:30px; padding:0 7px; border:1px solid var(--line); border-radius:var(--r);
+  background:var(--surface-2); color:var(--ink-2); cursor:pointer; font:600 12px var(--mono);
+  display:inline-flex; align-items:center; justify-content:center; gap:4px; transition:all .15s var(--ease); }
+.op:hover { border-color:var(--accent); color:var(--accent); transform:translateY(-1px); }
+.op svg { width:13px; height:13px; }
+.op.pulse { min-width:62px; color:var(--amber); }
+.op.pulse:hover { border-color:var(--amber); background:var(--amber-soft); }
+.op.one:hover { color:var(--signal-dark); border-color:var(--signal); }
+.op.del { margin-left:auto; color:var(--ink-3); }
+.op.del:hover { color:var(--danger); border-color:var(--danger); background:var(--danger-soft); }
+.ch.flash .led { animation:flash .24s ease-out 2; }
+.empty { padding:30px 15px; text-align:center; color:var(--ink-3); font-size:12px; }
+.empty code { font-family:var(--mono); color:var(--accent); }
+#rows { flex:1 1 auto; min-height:0; overflow-y:auto; }
+.add-row { flex:0 0 auto; display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:13px 15px; background:var(--inset); border-top:1px solid var(--line); }
+.add-row input { height:30px; }
+#newAddr { width:158px; font-family:var(--mono); }
+#newName { width:150px; }
+#newValue { width:54px; padding:0 4px; text-align:center; font-family:var(--mono); }
+.add-row .btn { height:30px; }
+.legend { flex:0 0 auto; padding:10px 15px 12px; font-size:11px; line-height:1.7; color:var(--ink-3); }
+.legend code { font-family:var(--mono); color:var(--ink-2); background:var(--inset); padding:1px 5px; border-radius:2px; }
+
+/* ============ Log terminal ============ */
+.logpanel { grid-column:1 / -1; grid-row:2; cursor:default; }
+.logpanel .panel-head { background:var(--term-bg); border-bottom-color:#000; padding-top:7px; padding-bottom:7px; }
+.logpanel .panel-idx,.logpanel .panel-tag { color:#5e8f7f; }
+.logpanel h2 { color:#c8d6cf; }
+.live-tag { display:inline-flex; align-items:center; gap:5px; }
+.live-tag::before { content:""; width:6px; height:6px; border-radius:50%; background:#4ade80; box-shadow:0 0 7px #4ade80; }
+.log-toggle { margin-left:0; padding:0; width:24px; height:22px; border:1px solid #2c3a37; border-radius:3px;
+  background:transparent; color:#5e8f7f; cursor:pointer; font:11px var(--mono); transition:color .15s,border-color .15s; }
+.log-toggle:hover { color:#4ade80; border-color:#4ade80; }
+.workspace.log-collapsed .log-toggle svg { transform:rotate(180deg); }
+.log-toggle svg { width:12px; height:12px; transition:transform .2s var(--ease); }
+.terminal { flex:1 1 auto; min-height:0; height:auto; overflow:auto; margin:0; padding:11px 15px;
+  background:var(--term-bg); color:var(--term-ink); font:12px/1.7 var(--mono); }
+.workspace.log-collapsed .terminal { visibility:hidden; }
+.log-line { display:flex; gap:12px; white-space:pre-wrap; word-break:break-all; }
+.log-time { color:var(--term-time); flex:0 0 auto; }
+.log-text::before { content:"› "; color:#3f6b5c; }
+.terminal::-webkit-scrollbar { width:8px; }
+.terminal::-webkit-scrollbar-thumb { background:#2c3a37; border-radius:4px; }
+
+/* ============ Motion / responsive ============ */
+@keyframes breathe { 0%,100%{opacity:1} 50%{opacity:.55} }
+@keyframes flash { 0%,100%{transform:scale(1)} 45%{transform:scale(1.35)} }
+@media (prefers-reduced-motion:reduce) { *{animation:none!important;transition:none!important} }
+@media (max-width:1020px) {
+  .workspace{grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) var(--log-h,168px)}
+  .logpanel{grid-column:1; grid-row:2}
+}
+@media (max-width:760px) {
+  .topbar{padding:0 14px} .tabs{padding:0 8px}
+  .ch-head{display:none}
+  .ch{grid-template-columns:1fr 1fr; row-gap:7px; padding:10px 14px}
+  .ch-name input{height:26px}
+  .ch-ops{grid-column:1 / -1}
+  .op.del{margin-left:0}
+  .workspace{padding:14px}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 17h6l3-9 4 18 4-13 3 4h8"/>
+      </svg>
+    </div>
+    <div class="brand-txt">
+      <strong>SIGNAL FORGE</strong>
+      <span>信号模拟器 · S7 / MODBUS</span>
+    </div>
+  </div>
+  <div class="topmeta">
+    <span id="status" class="run-state" role="status" aria-live="polite"><span class="state-led"></span><span class="state-text">未启动</span></span>
+    <span class="clock" id="clock">--:--:--</span>
+    <button id="themeBtn" class="icon-btn" title="切换明暗主题" aria-label="切换明暗主题">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+    </button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs" role="tablist" aria-label="协议分页">
+  <button class="tab active" data-tab="all" role="tab" aria-selected="true" aria-controls="rows">全部信号 <span class="tab-cnt" id="cntAll">0</span></button>
+  <button class="tab" data-tab="s7" role="tab" aria-selected="false" aria-controls="rows"><span class="tab-dot" id="dotS7"></span>S7 · 西门子 <span class="tab-cnt" id="cntS7">0</span></button>
+  <button class="tab" data-tab="modbus" role="tab" aria-selected="false" aria-controls="rows"><span class="tab-dot" id="dotMb"></span>Modbus TCP <span class="tab-cnt" id="cntMb">0</span></button>
+</nav>
+
+<main class="workspace">
+  <!-- 01 控制面板 -->
+  <aside class="panel">
+    <div class="panel-head"><span class="panel-idx">01</span><h2>控制面板</h2><span class="panel-tag" id="ctrlTag">ALL</span></div>
+    <div class="panel-body">
+      <!-- 全部页：仅总览与全局启停，不放任何单协议参数 -->
+      <div data-group="all">
+        <div class="proto-head"><span class="proto-name">ALL PROTOCOLS</span><span class="proto-state" id="allState">均未运行</span></div>
+        <div class="btn-row">
+          <button id="btnStart" class="btn primary">全部启动</button>
+          <button id="btnStop" class="btn danger">全部停止</button>
+        </div>
+        <div class="rule"></div>
+        <div class="overview">
+          <div class="ov-item" id="ovS7Item"><span class="tab-dot" id="dotS7C"></span><b>S7 SERVER</b><span class="ov-state" id="ovS7">未运行</span></div>
+          <div class="ov-item" id="ovMbItem"><span class="tab-dot" id="dotMbC"></span><b>MODBUS TCP</b><span class="ov-state" id="ovMb">未运行</span></div>
+        </div>
+        <p class="note">各协议的端口与参数只在其对应页签中配置：S7 页管 S7 服务端，Modbus 页管 Modbus 从站。本页只做总览与统一启停。</p>
+      </div>
+
+      <!-- S7 页：独立控制 -->
+      <div data-group="s7" class="hidden">
+        <div class="proto-head"><span class="proto-name">S7 SERVER</span><span class="proto-state" id="s7State">未运行</span></div>
+        <div class="btn-row">
+          <button id="btnS7Start" class="btn primary">启动 S7</button>
+          <button id="btnS7Stop" class="btn danger">停止 S7</button>
+        </div>
+        <div class="rule"></div>
+        <div class="field"><label for="port">S7 端口</label><input id="portS7" class="mono"></div>
+        <div class="field"><label for="bindS7">绑定 IP</label><input id="bindS7" class="mono"></div>
+        <div class="field"><label for="areaSizeS7">区域大小（字节）</label><input id="areaSizeS7" class="mono"></div>
+        <details class="ref">
+          <summary>S7-1200 / S7-1500 参数参考</summary>
+          <div class="ref-body">
+            <ul>
+              <li>上游作为 <b>Client</b> 连本工具：<code>rack=0</code>、<code>slot=1</code>（1200/1500 典型值）。</li>
+              <li>真实 PLC 侧需开启 <b>PUT/GET 访问</b>，DB 需取消<b>优化块访问</b>；本工具为模拟 Server，无此限制。</li>
+              <li>S7-300/400 常用 <code>slot=2</code>，按上游实际配置填写。</li>
+              <li>本工具只模拟通信报文，<b>不执行 PLC 程序</b>，也不校验 CPU 型号。</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+
+      <!-- Modbus 页：独立控制 -->
+      <div data-group="modbus" class="hidden">
+        <div class="proto-head"><span class="proto-name">MODBUS TCP SLAVE</span><span class="proto-state" id="mbState">未运行</span></div>
+        <div class="btn-row">
+          <button id="btnMbStart" class="btn primary">启动 Modbus</button>
+          <button id="btnMbStop" class="btn danger">停止 Modbus</button>
+        </div>
+        <div class="rule"></div>
+        <div class="field"><label for="mbPortM">Modbus 端口</label><input id="mbPortM" class="mono"></div>
+        <div class="field"><label for="mbUnitM">Unit ID（1~247）</label><input id="mbUnitM" class="mono"></div>
+        <div class="field"><label for="bindM">绑定 IP</label><input id="bindM" class="mono"></div>
+        <details class="ref" open>
+          <summary>主站连接参数</summary>
+          <div class="ref-body">
+            <ul>
+              <li>地址前缀：<code>COIL0</code> 线圈 / <code>DI0</code> 离散输入 / <code>HR0</code> 保持寄存器 / <code>IR0</code> 输入寄存器。</li>
+              <li>功能码：01/02/03/04 读，05/06/0F/10 写。</li>
+              <li>Unit ID 需与主站从站号一致。</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+
+      <div class="rule"></div>
+      <div class="field-row">
+        <button id="btnSaveTable" class="btn">保存表格</button>
+        <button id="btnImport" class="btn">导入</button>
+        <button id="btnExport" class="btn">导出</button>
+      </div>
+      <input type="file" id="cfgFile" accept="application/json" style="display:none">
+      <button id="btnApply" class="btn btn-block" style="margin-top:8px">应用配置并重启</button>
+      <p class="note">S7 与 Modbus 可同时运行，也可在各自页独立启停。改动端口后需点“应用配置并重启”。</p>
+      <div class="hazard" aria-hidden="true"></div>
+    </div>
+  </aside>
+
+  <!-- 02 信号矩阵 -->
+  <section class="panel" id="signalPanel" role="tabpanel">
+    <div class="panel-head"><span class="panel-idx">02</span><h2>信号矩阵</h2><span class="panel-tag" id="sigCount">0 CH</span></div>
+    <p class="tab-notice" id="tabNotice" hidden></p>
+    <div class="toolbar">
+      <div class="tx">
+        <span class="tx-label">TX</span>
+        <label for="width">脉宽 <input id="width" class="mono"></label>
+        <label for="gap">间隔 <input id="gap" class="mono"></label>
+        <label for="count">次数 <input id="count" class="mono"></label>
+      </div>
+      <span class="tx-msg" id="msg" role="status" aria-live="polite"></span>
+    </div>
+    <div class="ch-head" aria-hidden="true"><span>地址</span><span>名称</span><span>初值</span><span>当前</span><span>操作</span></div>
+    <div id="rows"></div>
+    <div class="add-row">
+      <input id="newAddr" class="mono" placeholder="I0.3 / COIL0 / HR0" aria-label="新信号地址">
+      <input id="newName" placeholder="名称（可选）" aria-label="新信号名称">
+      <select id="newValue" class="mono" aria-label="初始值"><option>0</option><option>1</option></select>
+      <button id="btnAdd" class="btn primary">+ 添加通道</button>
+    </div>
+    <div class="legend">地址格式 — S7：<code>I0.1</code> <code>Q2.3</code> <code>M10.0</code> <code>DB200.DBX1082.0</code>；Modbus：<code>COIL0</code> <code>DI0</code> <code>HR0</code> <code>IR0</code>。脉宽需大于上游轮询周期，首拍为基线。</div>
+  </section>
+
+  <!-- 03 事件日志 -->
+  <section class="panel logpanel">
+    <div class="panel-head"><span class="panel-idx">03</span><h2>事件日志</h2>
+      <span class="panel-tag live-tag">LIVE</span>
+      <button id="logToggle" class="log-toggle" title="折叠日志" aria-label="折叠事件日志" aria-expanded="true">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 5 5 5-5"/></svg>
+      </button>
+    </div>
+    <div id="log" class="terminal" role="log" aria-live="polite"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const ICON_PULSE = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.2 1 3.4 9h4.2L6.6 15l6.8-9H9.1l.1-5z"/></svg>';
+/* 单一数据源：所有信号/配置保存在此处，页签只过滤视图。
+   若从 DOM 收集配置，切页后会漏掉未渲染协议并清空其信号。 */
+let allSignals = [], cachedKey = "", activeTab = "all", cfgCache = null, lastSeq = 0;
+let protoStates = { s7: { available:false, running:false }, modbus: { available:false, running:false } };
+/* 用户编辑过的配置字段打脏标记，避免 500ms 轮询把未保存的修改刷回服务器值。
+   保存 / 应用 / 导入成功后清空。 */
+const dirtyFields = new Set();
+["portS7","bindS7","areaSizeS7","mbPortM","mbUnitM","bindM","width","gap","count"].forEach(id => {
+  const el = $(id); if (!el) return;
+  el.addEventListener("input", () => {
+    dirtyFields.add(id);
+    /* bind_ip 是两协议共用的后端字段，镜像输入框双向同步 */
+    if (id === "bindS7") $("bindM").value = el.value;
+    if (id === "bindM") $("bindS7").value = el.value;
+  });
+});
+
+/* theme */
+try { if (localStorage.getItem("s7sim-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+$("themeBtn").onclick = () => {
+  const dark = document.documentElement.dataset.theme === "dark";
+  if (dark) delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = "dark";
+  try { localStorage.setItem("s7sim-theme", dark ? "light" : "dark"); } catch (e) {}
+};
+function tick(){ $("clock").textContent = new Date().toTimeString().slice(0,8); }
+tick(); setInterval(tick, 1000);
+
+/* 事件日志面板折叠/展开：只占底部一行或固定高度，页面本身永不滚动 */
+$("logToggle").onclick = () => {
+  const ws = document.querySelector(".workspace");
+  const collapsed = ws.classList.toggle("log-collapsed");
+  const btn = $("logToggle");
+  btn.title = collapsed ? "展开日志" : "折叠日志";
+  btn.setAttribute("aria-label", collapsed ? "展开事件日志" : "折叠事件日志");
+  btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  if (!collapsed) { const box = $("log"); box.scrollTop = box.scrollHeight; }
+};
+
+/* protocol helpers */
+function protoOf(addr) { return /^(COIL|DI|HR|IR)\d+$/i.test(String(addr).trim()) ? "modbus" : "s7"; }
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll(".tab").forEach(b => {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle("active", on); b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  document.querySelectorAll("[data-group]").forEach(g => g.classList.toggle("hidden", g.dataset.group !== tab));
+  $("ctrlTag").textContent = tab === "all" ? "ALL" : tab === "s7" ? "S7" : "MB";
+  $("newAddr").placeholder = tab === "modbus" ? "COIL0 / HR0 / DI0" : tab === "s7" ? "I0.3 / Q2.3 / DB200.DBX1082.0" : "I0.3 / COIL0 / HR0";
+  renderTable(); updateNotice(); paintProtoStates();
+}
+$("tabs").onclick = e => { const b = e.target.closest(".tab"); if (b) switchTab(b.dataset.tab); };
+$("tabs").onkeydown = e => {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  const tabs = Array.from(document.querySelectorAll(".tab"));
+  const i = tabs.indexOf(document.activeElement); if (i < 0) return;
+  e.preventDefault();
+  const next = tabs[(i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+  next.focus(); switchTab(next.dataset.tab);
+};
+function updateNotice() {
+  let text = "";
+  if (activeTab === "modbus" && !protoStates.modbus.available) text = "当前驱动未提供 Modbus 服务（单 S7 模式）。请用命令行 --driver both 启动。";
+  if (activeTab === "s7" && !protoStates.s7.available) text = "当前驱动未提供 S7 服务（单 Modbus 模式）。请用命令行 --driver both 启动。";
+  $("tabNotice").textContent = text; $("tabNotice").hidden = !text;
+}
+function paintProtoStates() {
+  $("dotS7").classList.toggle("on", protoStates.s7.running);
+  $("dotMb").classList.toggle("on", protoStates.modbus.running);
+  $("s7State").textContent = protoStates.s7.running ? "运行中" : "未运行";
+  $("s7State").classList.toggle("on", protoStates.s7.running);
+  $("mbState").textContent = protoStates.modbus.running ? "运行中" : "未运行";
+  $("mbState").classList.toggle("on", protoStates.modbus.running);
+  const any = protoStates.s7.running || protoStates.modbus.running;
+  $("allState").textContent = protoStates.s7.running && protoStates.modbus.running ? "两个协议运行中"
+    : protoStates.s7.running ? "仅 S7 运行中" : protoStates.modbus.running ? "仅 Modbus 运行中" : "均未运行";
+  $("allState").classList.toggle("on", any);
+  $("dotS7C").classList.toggle("on", protoStates.s7.running);
+  $("dotMbC").classList.toggle("on", protoStates.modbus.running);
+  $("ovS7").textContent = protoStates.s7.running ? "运行中" : "未运行";
+  $("ovMb").textContent = protoStates.modbus.running ? "运行中" : "未运行";
+  $("ovS7Item").classList.toggle("running", protoStates.s7.running);
+  $("ovMbItem").classList.toggle("running", protoStates.modbus.running);
+  $("btnS7Start").disabled = !protoStates.s7.available || protoStates.s7.running;
+  $("btnS7Stop").disabled = !protoStates.s7.running;
+  $("btnMbStart").disabled = !protoStates.modbus.available || protoStates.modbus.running;
+  $("btnMbStop").disabled = !protoStates.modbus.running;
+}
+
+/* api + view */
+async function api(path, method = "GET", body) {
+  const opt = { method, headers: {} };
+  if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  const data = await r.json();
+  if (!r.ok || data.ok === false) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+function msg(text, isErr) { $("msg").textContent = text || ""; $("msg").className = "tx-msg" + (isErr ? " err" : ""); }
+function fail(e) { msg(e.message || String(e), true); }
+function setVal(id, v) { const el = $(id); if (el && document.activeElement !== el && !dirtyFields.has(id)) el.value = v; }
+function esc(v) { return String(v).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+function rowOf(addr) { return document.querySelector('.ch[data-addr="' + CSS.escape(addr) + '"]'); }
+
+function renderTable() {
+  const list = allSignals.filter(s => activeTab === "all" || protoOf(s.addr) === activeTab);
+  const box = $("rows"); box.innerHTML = "";
+  if (!list.length) {
+    const empty = document.createElement("div"); empty.className = "empty";
+    empty.innerHTML = "暂无信号。在下方添加地址，例如 <code>" + (activeTab === "modbus" ? "COIL0" : "I0.1") + "</code>。";
+    box.appendChild(empty);
+  }
+  list.forEach(s => {
+    const p = protoOf(s.addr);
+    const row = document.createElement("div");
+    row.className = "ch"; row.dataset.addr = s.addr; row.dataset.init = String(s.value);
+    const addr = document.createElement("div"); addr.className = "ch-addr";
+    const led = document.createElement("span"); led.className = "led" + (s.current ? " on" : "");
+    const pill = document.createElement("span"); pill.className = "proto-pill " + (p === "s7" ? "s7" : "mb"); pill.textContent = p === "s7" ? "S7" : "MB";
+    const code = document.createElement("code"); code.textContent = s.addr;
+    addr.append(led, pill, code);
+    const name = document.createElement("div"); name.className = "ch-name";
+    const nameInput = document.createElement("input");
+    nameInput.className = "sname"; nameInput.value = s.name; nameInput.setAttribute("aria-label", "名称 " + s.addr);
+    name.appendChild(nameInput);
+    const init = document.createElement("div");
+    init.innerHTML = '<select class="svalue mono"><option value="0">0</option><option value="1">1</option></select>';
+    init.querySelector("select").value = String(s.value);
+    const cur = document.createElement("div");
+    cur.innerHTML = '<span class="cur' + (s.current ? " on" : "") + '">' + s.current + "</span>";
+    const ops = document.createElement("div"); ops.className = "ch-ops";
+    ops.innerHTML =
+      '<button class="op pulse" data-act="pulse" title="发脉冲" aria-label="发脉冲 ' + esc(s.addr) + '">' + ICON_PULSE + ' 脉冲</button>' +
+      '<button class="op one" data-act="on" title="置 1" aria-label="置1 ' + esc(s.addr) + '">1</button>' +
+      '<button class="op" data-act="off" title="置 0" aria-label="置0 ' + esc(s.addr) + '">0</button>' +
+      '<button class="op del" data-act="del" title="删除" aria-label="删除 ' + esc(s.addr) + '">×</button>';
+    row.append(addr, name, init, cur, ops); box.appendChild(row);
+  });
+  $("sigCount").textContent = list.length + " CH";
+}
+function updateCurrent(signals) {
+  signals.forEach(s => {
+    const row = rowOf(s.addr); if (!row) return;
+    const led = row.querySelector(".led"), cur = row.querySelector(".cur");
+    if (cur.textContent !== String(s.current)) {
+      cur.textContent = s.current; cur.classList.toggle("on", !!s.current); led.classList.toggle("on", !!s.current);
+    }
+  });
+}
+function optimistic(addr, value) {
+  const row = rowOf(addr); if (!row) return;
+  row.querySelector(".led").classList.toggle("on", !!value);
+  const cur = row.querySelector(".cur"); cur.textContent = value; cur.classList.toggle("on", !!value);
+  row.classList.remove("flash"); void row.offsetWidth; row.classList.add("flash");
+  setTimeout(() => row.classList.remove("flash"), 650);
+}
+function appendLogs(logs) {
+  const box = $("log");
+  logs.filter(l => l.seq > lastSeq).forEach(l => {
+    const line = document.createElement("div"); line.className = "log-line";
+    const t = document.createElement("span"); t.className = "log-time"; t.textContent = l.time;
+    const x = document.createElement("span"); x.className = "log-text"; x.textContent = l.text;
+    line.append(t, x); box.appendChild(line); lastSeq = l.seq;
+  });
+  if (logs.length && logs[logs.length - 1].seq >= lastSeq) box.scrollTop = box.scrollHeight;
+}
+async function refresh() {
+  try {
+    const st = await api("/api/status");
+    cfgCache = st.config;
+    const badge = $("status");
+    badge.classList.toggle("on", !!st.running);
+    badge.querySelector(".state-text").textContent = st.running ? "运行中" : "未启动";
+    protoStates = st.protocols || { s7:{available:false,running:false}, modbus:{available:false,running:false} };
+    const srv = st.config.server;
+    setVal("portS7", srv.port);
+    setVal("mbPortM", srv.modbus_port);
+    setVal("mbUnitM", srv.modbus_unit_id);
+    setVal("bindS7", srv.bind_ip); setVal("bindM", srv.bind_ip);
+    setVal("areaSizeS7", srv.area_size);
+    setVal("width", st.config.pulse.width_ms); setVal("gap", st.config.pulse.gap_ms); setVal("count", st.config.pulse.count);
+    const incoming = st.signals, key = incoming.map(s => s.addr).join("|");
+    if (key !== cachedKey) { cachedKey = key; allSignals = incoming.map(s => ({ ...s })); renderTable(); }
+    else {
+      incoming.forEach(s => { const t = allSignals.find(x => x.addr === s.addr); if (t) t.current = s.current; });
+      updateCurrent(incoming);
+    }
+    $("cntAll").textContent = allSignals.length;
+    $("cntS7").textContent = allSignals.filter(s => protoOf(s.addr) === "s7").length;
+    $("cntMb").textContent = allSignals.filter(s => protoOf(s.addr) === "modbus").length;
+    updateNotice(); paintProtoStates(); appendLogs(st.logs);
+  } catch (e) { fail(e); }
+}
+
+/* 配置从 allSignals + 镜像输入框收集，切页不丢字段 */
+function syncEdits() {
+  document.querySelectorAll("#rows .ch").forEach(row => {
+    const s = allSignals.find(x => x.addr === row.dataset.addr);
+    if (s) { s.name = row.querySelector(".sname").value; s.value = Number(row.querySelector(".svalue").value); }
+  });
+}
+function collectConfig() {
+  syncEdits();
+  const signals = allSignals.map(s => ({ addr: s.addr, name: s.name, value: Number(s.value) }));
+  const server = {
+    port: $("portS7").value, bind_ip: $("bindS7").value, area_size: $("areaSizeS7").value,
+    modbus_port: $("mbPortM").value, modbus_unit_id: $("mbUnitM").value
+  };
+  if (cfgCache && cfgCache.server && cfgCache.server.http_port !== undefined) server.http_port = cfgCache.server.http_port;
+  return {
+    driver: "both", server,
+    pulse: { width_ms: $("width").value, gap_ms: $("gap").value, count: $("count").value }, signals
+  };
+}
+async function doAction(path, body) {
+  try { await api(path, "POST", body); msg("OK"); await refresh(); }
+  catch (e) { fail(e); }
+}
+$("btnStart").onclick = () => doAction("/api/start");
+$("btnStop").onclick = () => doAction("/api/stop");
+$("btnS7Start").onclick = () => doAction("/api/action/protocol_start", { name: "s7" });
+$("btnS7Stop").onclick = () => doAction("/api/action/protocol_stop", { name: "s7" });
+$("btnMbStart").onclick = () => doAction("/api/action/protocol_start", { name: "modbus" });
+$("btnMbStop").onclick = () => doAction("/api/action/protocol_stop", { name: "modbus" });
+$("btnApply").onclick = async () => {
+  try {
+    await api("/api/config", "POST", collectConfig());
+    await doAction("/api/apply");
+    dirtyFields.clear(); await refresh();
+  } catch (e) { fail(e); }
+};
+$("btnSaveTable").onclick = async () => {
+  try { await doAction("/api/config", collectConfig()); dirtyFields.clear(); await refresh(); }
+  catch (e) { fail(e); }
+};
+
+$("rows").onclick = e => {
+  const btn = e.target.closest("button[data-act]"); if (!btn) return;
+  const addr = btn.closest(".ch").dataset.addr, act = btn.dataset.act;
+  if (act === "pulse") {
+    optimistic(addr, 1);
+    doAction("/api/action/pulse", { addr, count:Number($("count").value), width_ms:Number($("width").value), gap_ms:Number($("gap").value) });
+  } else if (act === "on") { optimistic(addr, 1); doAction("/api/action/set", { addr, value:1 }); }
+  else if (act === "off") { optimistic(addr, 0); doAction("/api/action/set", { addr, value:0 }); }
+  else if (act === "del") {
+    if (!confirm("删除信号 " + addr + "？")) return;
+    const cfg = collectConfig(); cfg.signals = cfg.signals.filter(s => s.addr !== addr);
+    doAction("/api/config", cfg);
+  }
+};
+$("btnAdd").onclick = async () => {
+  const addr = $("newAddr").value.trim();
+  if (!addr) { msg("请输入地址", true); return; }
+  const cfg = collectConfig();
+  if (cfg.signals.some(s => s.addr === addr)) { msg("地址已存在", true); return; }
+  cfg.signals.push({ addr, name: $("newName").value.trim() || addr, value: Number($("newValue").value) });
+  try {
+    await api("/api/config", "POST", cfg);
+    const p = protoOf(addr); if (activeTab !== "all" && activeTab !== p) switchTab(p);
+    $("newAddr").value = ""; $("newName").value = ""; $("newValue").value = "0";
+    msg("已添加到 " + (p === "s7" ? "S7" : "Modbus") + " 页"); await refresh();
+  } catch (e) { fail(e); }
+};
+$("btnImport").onclick = () => $("cfgFile").click();
+$("cfgFile").onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const cfg = JSON.parse(await file.text());
+    await api("/api/config", "POST", cfg);
+    dirtyFields.clear(); msg("配置已导入，点“启动服务”生效"); await refresh();
+  } catch (err) { fail(err); }
+  e.target.value = "";
+};
+$("btnExport").onclick = () => {
+  const blob = new Blob([JSON.stringify(collectConfig(), null, 2)], { type:"application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "signals.json"; a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+switchTab("all");
+refresh();
+setInterval(refresh, 500);
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "s7-signal-sim"
+version = "0.2.0"
+description = "Cross-platform S7 signal simulator for upstream system debugging"
+requires-python = ">=3.10"
+# S7 协议库（纯 Python 版 python-snap7 3.6）已 vendor 到 vendor/，
+# 避免依赖源里只有老的 C 绑定版 2.0.2 导致安装失败。
+dependencies = []
+
+[project.scripts]
+s7sim = "s7sim.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["vendor", "."]
+include = ["s7sim*", "s7*", "snap7*"]
+
+[tool.setuptools.package-data]
+s7sim = ["web/index.html"]
+snap7 = ["py.typed"]

@@ -1,0 +1,69 @@
+# PLC Signal Simulator
+
+跨平台的工业信号模拟器，把自己伪装成 PLC（S7 Server + Modbus TCP 从站），给上游系统喂信号，用于联调、自动化测试与现场问题复现。独立项目，与任何业务系统解耦。
+
+## 能力
+
+- **双协议同时驱动**：S7（I/Q/M/DB 区）与 Modbus TCP（线圈 / 离散输入 / 保持 / 输入寄存器）可独立启停。
+- **信号操作**：脉冲（pulse）、置位（set）、配置导入导出、事件日志。
+- **界面**：浏览器 UI（单文件 HTML，无外部 CDN），三页签（全部 / S7 / Modbus），底部固定可折叠日志。
+- **扩展**：驱动 / 动作 / HTTP 路由统一注册表，支持 entry point 插件。
+- **分发**：Electron 壳 + PyInstaller 后端，Windows NSIS / portable 安装包；macOS / Linux 脚本齐备。
+
+## 快速开始
+
+```bash
+# 源码运行（需 Python 3.10+）
+python -m s7sim --config bin/signals.gui.json
+
+# 或 Windows 批处理
+bin\run_gui.bat
+
+# 单元测试
+python -m unittest discover -s tests -v
+```
+
+源码运行会用默认端口启动 S7 Server（1024 以下视系统权限而定，示例配置为 1102）与 HTTP 控制面。
+
+## 分发包
+
+`dist-electron/` 下的安装包是发布产物（已加入 `.gitignore`，不入库）：
+
+- `S7-Modbus Signal Simulator Setup 0.2.0.exe` — NSIS 安装版
+- `S7-Modbus Signal Simulator 0.2.0.exe` — 免安装 portable 版
+
+重新构建：
+
+```bash
+python scripts/build_backend.py --clean     # 冻结后端
+cd electron && npm install && npm run dist  # 生成安装包
+```
+
+离线/网络受限时，可先同步后端到已有 unpacked 目录，再走 `--prepackaged` 跳过 Electron 下载阶段：
+
+```bash
+cp -rf dist/s7sim-backend/. dist-electron/win-unpacked/resources/backend/
+env -u ELECTRON_RUN_AS_NODE npx electron-builder --prepackaged "<abs>/dist-electron/win-unpacked" --win
+```
+
+## 地址语法
+
+| 协议 | 示例 | 说明 |
+|---|---|---|
+| S7 | `I0.1` / `Q2.3` / `M10.0` | 输入 / 输出 / 位存储区 |
+| S7 | `DB200.DBX1082.0` | 数据块位地址 |
+| Modbus | `COIL0` / `DI0` / `HR0` / `IR0` | 线圈 / 离散输入 / 保持 / 输入寄存器 |
+
+## HTTP 控制接口
+
+`GET /api/status` · `GET /api/config` · `POST /api/start` · `POST /api/stop` · `POST /api/apply` · `POST /api/pulse` · `POST /api/set` · `POST /api/action/<name>` · `GET /api/routes`
+
+Electron 启动用随机端口（`--web-port 0`），后端向 stdout 输出 `S7SIM_READY http://127.0.0.1:<port>/` 作为握手信号。
+
+## 相关项目
+
+- `plc-probe`（Java 单文件 S7 客户端诊断工具）：去**读**真实 PLC 信号；本项目是**扮成** PLC 让上游来读，二者互补、各自独立。共用地址语法约定。
+
+## 立项与技术选型
+
+见 `docs/立项评估-PLC信号模拟器独立项目.md`。结论：项目独立、语言不必统一，Java 重写暂缓（Java 生态缺对等 S7 Server 库，重写无新增能力）。

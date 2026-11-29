@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "driver": "both",
+  "server": {
+    "port": "1102",
+    "bind_ip": "0.0.0.0",
+    "area_size": "4096",
+    "http_enabled": true,
+    "http_port": "8080",
+    "modbus_port": "5020",
+    "modbus_unit_id": 1
+  },
+  "pulse": {
+    "width_ms": "600",
+    "gap_ms": "50",
+    "count": "1"
+  },
+  "signals": [
+    { "addr": "I0.1", "name": "1号工位过点", "value": 0 },
+    { "addr": "I0.2", "name": "2号工位过点", "value": 0 },
+    { "addr": "Q2.3", "name": "出库完成反馈", "value": 0 },
+    { "addr": "M10.0", "name": "手动/自动", "value": 0 },
+    { "addr": "DB200.DBX1082.0", "name": "线边发讯", "value": 0 },
+    { "addr": "COIL0", "name": "Modbus 线圈0", "value": 0 },
+    { "addr": "DI0", "name": "Modbus 离散输入0", "value": 0 },
+    { "addr": "HR0", "name": "Modbus 保持寄存器0", "value": 0 },
+    { "addr": "IR0", "name": "Modbus 输入寄存器0", "value": 0 }
+  ]
+}

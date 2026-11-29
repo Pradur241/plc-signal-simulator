@@ -1,0 +1,7 @@
+dist/
+.build/
+dist-electron/
+electron/node_modules/
+__pycache__/
+*.pyc
+*.egg-info/
