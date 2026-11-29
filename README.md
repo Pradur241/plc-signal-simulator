@@ -58,15 +58,18 @@ env -u ELECTRON_RUN_AS_NODE npx electron-builder --prepackaged "<abs>/dist-elect
 
 ## HTTP 控制接口
 
-`GET /api/status` · `GET /api/config` · `POST /api/start` · `POST /api/stop` · `POST /api/apply` · `POST /api/pulse` · `POST /api/set` · `POST /api/action/<name>` · `GET /api/routes`
+`GET /` · `GET /api/status` · `GET /api/config` · `GET /api/routes` · `POST /api/start` · `POST /api/stop` · `POST /api/apply` · `POST /api/config` · `POST /api/action/<name>` · `GET /pulse` · `GET /show`
 
-Electron 启动用随机端口（`--web-port 0`），后端向 stdout 输出 `S7SIM_READY http://127.0.0.1:<port>/` 作为握手信号。
+信号操作统一走 `POST /api/action/pulse` 与 `POST /api/action/set`（**没有** `/api/pulse`、`/api/set`）。Electron 启动用随机端口（`--web-port 0`），后端向 stdout 输出 `S7SIM_READY http://127.0.0.1:<port>/` 作为握手信号。
+
+**完整对外契约（地址语法 / 配置 schema / API / 错误码 / 对接示例）见 `docs/对外接口契约.md`。**
 
 ## 相关项目与形态参照
 
 - `plc-probe`（Java 单文件 S7 客户端诊断工具）：去**读**真实 PLC 信号；本项目是**扮成** PLC 让上游来读，二者互补、各自独立。共用地址语法约定。
 - **HslCommunicationDemo**（胡工科技）：产品形态参照——多协议虚拟 PLC + 客户端调试一体的桌面工具。注意其 Java/Python 版均为阉割版（官方明确移除了全部 Server 功能），S7 Virtual Server 只在 C# 版；源码非免费开源，本项目不集成其代码，仅参考形态。
 
-## 立项与技术选型
+## 文档索引
 
-见 `docs/立项评估-PLC信号模拟器独立项目.md` v2.0。结论：项目独立、语言不必统一，**不做 Java 版**——连参照物 HslCommunication 的 Java 版都没有虚拟 PLC 服务端能力，走 Java 等于砍掉核心能力；技术栈对齐落在 S7/Modbus 协议与 HTTP API 契约层。
+- **对外接口契约**：`docs/对外接口契约.md` v1.0 —— 地址语法、配置 schema、HTTP API、错误码、对接示例。LES / 测试侧对接以此为准。
+- **立项与技术选型**：`docs/立项评估-PLC信号模拟器独立项目.md` v2.0 —— 结论：项目独立、语言不必统一，**不做 Java 版**（连参照物 HslCommunication 的 Java 版都没有虚拟 PLC 服务端能力，走 Java 等于砍掉核心能力）；技术栈对齐落在 S7/Modbus 协议与 HTTP API 契约层。

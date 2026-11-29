@@ -8,7 +8,7 @@
 | 项目 | `D:/Code_Project/RuoyiProjects/plc-signal-simulator`（独立 git，初始提交 `7a063b8`） |
 | 形态参照 | **HslCommunicationDemo**（胡工 / dathlin，胡工科技） |
 | 关联项目 | `plc-probe`（Java 单文件 S7 客户端诊断工具） |
-| 状态 | P0 拆仓已完成；P1 契约固化待做；P2 形态演进按需求排期 |
+| 状态 | P0 拆仓已完成；P1 契约固化已完成（`docs/对外接口契约.md` v1.0）；P2 形态演进按需求排期 |
 
 ---
 
@@ -133,7 +133,7 @@ v1.0 的"不做 Java 版"原本基于"Java 生态缺对等 S7 Server 库"的推�
 
 ## 八、下一步
 
-1. **P1 契约固化**：地址语法、信号表 schema、HTTP API（`S7SIM_READY` 握手）成文，供 LES / 测试侧对接。
+1. **P1 契约固化（已完成）**：`docs/对外接口契约.md` v1.0——地址语法、信号表 schema、10 个内置路由 + 4 个动作、错误码、`S7SIM_READY` 握手、对接流程示例，全部经真实后端实测。过程中修正 README 错误路由（原列 `/api/pulse`、`/api/set` 实际不存在），并明确 `value`（配置初始值）与 `current`（运行时值）的语义差异。
 2. **P2 按需演进**：按实际联调需求补协议（如三菱/欧姆龙）或补客户端调试 / 模拟数据变化能力；每项独立立项验证。
 3. **遗留清理**：手动删除 `xcmgtj-les/script/scripts/s7-signal-sim/` 残留构建产物（~121MB，`app.asar` 被锁定，自动清理失败）。
 
