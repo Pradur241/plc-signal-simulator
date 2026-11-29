@@ -19,9 +19,11 @@ python -m s7sim --config bin/signals.gui.json
 # 或 Windows 批处理
 bin\run_gui.bat
 
-# 单元测试
-python -m unittest discover -s tests -v
+# 单元测试（vendor 是就地依赖，需加入 PYTHONPATH）
+PYTHONPATH=".;./vendor" python -m unittest discover -s tests -v
 ```
+
+> 从源码运行时必须把项目根目录和 `vendor/` 一起加入 `PYTHONPATH`（Windows 下用分号分隔写成绝对路径也可），否则 `import s7` 会失败。安装包不受影响——PyInstaller 已把 vendor 打进后端。
 
 源码运行会用默认端口启动 S7 Server（1024 以下视系统权限而定，示例配置为 1102）与 HTTP 控制面。
 
@@ -60,10 +62,11 @@ env -u ELECTRON_RUN_AS_NODE npx electron-builder --prepackaged "<abs>/dist-elect
 
 Electron 启动用随机端口（`--web-port 0`），后端向 stdout 输出 `S7SIM_READY http://127.0.0.1:<port>/` 作为握手信号。
 
-## 相关项目
+## 相关项目与形态参照
 
 - `plc-probe`（Java 单文件 S7 客户端诊断工具）：去**读**真实 PLC 信号；本项目是**扮成** PLC 让上游来读，二者互补、各自独立。共用地址语法约定。
+- **HslCommunicationDemo**（胡工科技）：产品形态参照——多协议虚拟 PLC + 客户端调试一体的桌面工具。注意其 Java/Python 版均为阉割版（官方明确移除了全部 Server 功能），S7 Virtual Server 只在 C# 版；源码非免费开源，本项目不集成其代码，仅参考形态。
 
 ## 立项与技术选型
 
-见 `docs/立项评估-PLC信号模拟器独立项目.md`。结论：项目独立、语言不必统一，Java 重写暂缓（Java 生态缺对等 S7 Server 库，重写无新增能力）。
+见 `docs/立项评估-PLC信号模拟器独立项目.md` v2.0。结论：项目独立、语言不必统一，**不做 Java 版**——连参照物 HslCommunication 的 Java 版都没有虚拟 PLC 服务端能力，走 Java 等于砍掉核心能力；技术栈对齐落在 S7/Modbus 协议与 HTTP API 契约层。
