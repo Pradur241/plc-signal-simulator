@@ -4,7 +4,8 @@
 - 命令行诊断工具只读 S7、轮询打印，用于现场快速抓信号。
 - 本模块是 Web 工具内的多协议客户端台（S7 + Modbus、读写双向、报文日志），
   与本项目的虚拟 PLC 服务端共存，形成「客户端+服务端一体」的工作台。
-- 不做无限轮询/上升沿统计，那属于命令行诊断工具职责。
+- 不做无限轮询/上升沿统计，那属于命令行诊断工具职责；界面上的「持续读」
+  由前端按间隔反复调用 probe_read，本模块只保证单次读的会话级串行。
 
 设计约束：
 - S7 复用 vendored snap7 Client；Modbus 使用自研 TCP 主站（与从站共用帧定义）。
@@ -67,12 +68,16 @@ class ProbeSession:
     frames: deque = field(default_factory=lambda: deque(maxlen=MAX_FRAMES))
     client: Any = None    # S7: S7Client；Modbus: socket.socket
     tx_counter: int = 0
+    lock: Any = field(default_factory=threading.RLock)  # 同一会话的读/写/断连串行化
 
     def log(self, direction: str, data: bytes, note: str = "") -> None:
+        now = time.time()
+        ts = time.strftime("%H:%M:%S", time.localtime(now)) + f".{int(now % 1 * 1000):03d}"
         self.frames.append({
-            "ts": time.strftime("%H:%M:%S"),
+            "ts": ts,
             "dir": direction,
             "hex": bytes_to_hex(data),
+            "result": "",  # 由 read/write 回填读回值或写入结果
             "note": note,
         })
 
@@ -154,13 +159,14 @@ class ProbeManager:
             closed = []
             for sid in targets:
                 session = self._sessions.pop(sid)
-                try:
-                    if session.protocol == "s7":
-                        session.client.disconnect()
-                    else:
-                        session.client.close()
-                except Exception:
-                    pass  # 断开失败不影响会话移除
+                with session.lock:  # 等当前读/写完成再关 socket
+                    try:
+                        if session.protocol == "s7":
+                            session.client.disconnect()
+                        else:
+                            session.client.close()
+                    except Exception:
+                        pass  # 断开失败不影响会话移除
                 closed.append(sid)
         return {"action": "probe_disconnect", "closed": closed, "count": len(closed)}
 
@@ -170,7 +176,7 @@ class ProbeManager:
 
     def frames(self, session_id: str) -> dict[str, Any]:
         session = self._get(session_id)
-        with self._lock:
+        with session.lock:
             return {"action": "probe_frames", "id": session_id, "frames": list(session.frames)}
 
     def close_all(self) -> None:
@@ -196,38 +202,47 @@ class ProbeManager:
         count = int(count)
         if count <= 0 or count > 125:
             raise ProbeError("count 必须在 1-125")
-        if session.protocol == "s7":
-            if isinstance(key, ModbusArea):
-                raise ProbeError(f"会话 {session_id} 是 S7 客户端，不能读 Modbus 地址 {addr}")
-            values, raw = self._s7_read(session, key, index, byte_off, bit, count)
-        else:
-            if not isinstance(key, ModbusArea):
-                raise ProbeError(f"会话 {session_id} 是 Modbus 客户端，不能读 S7 地址 {addr}")
-            values, raw = self._mb_read(session, key, index, count)
+        with session.lock:
+            if session.protocol == "s7":
+                if isinstance(key, ModbusArea):
+                    raise ProbeError(f"会话 {session_id} 是 S7 客户端，不能读 Modbus 地址 {addr}")
+                values, raw = self._s7_read(session, key, index, byte_off, bit, count)
+            else:
+                if not isinstance(key, ModbusArea):
+                    raise ProbeError(f"会话 {session_id} 是 Modbus 客户端，不能读 S7 地址 {addr}")
+                values, raw = self._mb_read(session, key, index, count)
+        result = values[0] if len(values) == 1 else values
+        # 把读回值回填到本次操作最后一条帧（S7=DATA，Modbus=RX）
+        with session.lock:
+            if session.frames:
+                session.frames[-1]["result"] = f"读回 {result}"
         return {
             "action": "probe_read", "id": session_id, "addr": addr,
-            "value": values[0] if len(values) == 1 else values,
-            "values": values, "raw_hex": raw,
+            "value": result, "values": values, "raw_hex": raw,
         }
 
     def write(self, session_id: str, addr: str, value: int) -> dict[str, Any]:
         session = self._get(session_id)
         (key, index), byte_off, bit = _parse(addr)
         value = int(value)
-        if session.protocol == "s7":
-            if isinstance(key, ModbusArea):
-                raise ProbeError(f"会话 {session_id} 是 S7 客户端，不能写 Modbus 地址 {addr}")
-            if not (0 <= value <= 255):
-                raise ProbeError("S7 写入值必须在 0-255（位地址用 0/1）")
-            self._s7_write(session, key, index, byte_off, bit, value)
-        else:
-            if not isinstance(key, ModbusArea):
-                raise ProbeError(f"会话 {session_id} 是 Modbus 客户端，不能写 S7 地址 {addr}")
-            if key in _MB_READONLY:
-                raise ProbeError(f"{key.name} 是只读区，不能写入")
-            if not (0 <= value <= 65535):
-                raise ProbeError("Modbus 写入值必须在 0-65535")
-            self._mb_write(session, key, index, value)
+        with session.lock:
+            if session.protocol == "s7":
+                if isinstance(key, ModbusArea):
+                    raise ProbeError(f"会话 {session_id} 是 S7 客户端，不能写 Modbus 地址 {addr}")
+                if not (0 <= value <= 255):
+                    raise ProbeError("S7 写入值必须在 0-255（位地址用 0/1）")
+                self._s7_write(session, key, index, byte_off, bit, value)
+            else:
+                if not isinstance(key, ModbusArea):
+                    raise ProbeError(f"会话 {session_id} 是 Modbus 客户端，不能写 S7 地址 {addr}")
+                if key in _MB_READONLY:
+                    raise ProbeError(f"{key.name} 是只读区，不能写入")
+                if not (0 <= value <= 65535):
+                    raise ProbeError("Modbus 写入值必须在 0-65535")
+                self._mb_write(session, key, index, value)
+        with session.lock:
+            if session.frames:
+                session.frames[-1]["result"] = f"写入 {value} 成功"
         return {"action": "probe_write", "id": session_id, "addr": addr, "value": value}
 
     # ---------- S7 ----------

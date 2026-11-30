@@ -1,5 +1,6 @@
 """客户端调试单元测试：连到项目自己的 S7/Modbus 服务端做真实读写。"""
 
+import concurrent.futures
 import time
 import unittest
 
@@ -94,6 +95,35 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(len(self.engine.status()["probe_sessions"]), before + 1)
         self.engine.execute("probe_disconnect", session_id=r["id"])
         self.assertEqual(self.engine.execute("probe_list")["count"], before)
+
+    def test_06_concurrent_read_write(self):
+        """模拟持续读轮询与手动写并发：会话级串行保证不串帧、不报错。"""
+        sid = self.engine.execute("probe_connect", protocol="modbus", host="127.0.0.1",
+                                  port=11550, unit_id=1)["id"]
+        errors = []
+        try:
+            def reader():
+                for _ in range(20):
+                    try:
+                        self.engine.execute("probe_read", session_id=sid, addr="HR0")
+                    except Exception as exc:
+                        errors.append(exc)
+
+            def writer():
+                for i in range(20):
+                    try:
+                        self.engine.execute("probe_write", session_id=sid, addr="HR0", value=i % 100)
+                    except Exception as exc:
+                        errors.append(exc)
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+                futures = [pool.submit(reader) for _ in range(3)] + [pool.submit(writer)]
+                for f in futures:
+                    f.result()
+            self.assertEqual(errors, [])
+            self.assertIn(self.engine.execute("probe_read", session_id=sid, addr="HR0")["value"], range(100))
+        finally:
+            self.engine.execute("probe_disconnect", session_id=sid)
 
 
 if __name__ == "__main__":

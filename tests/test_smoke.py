@@ -135,6 +135,24 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(self._get("/show")["values"]["I0.1"])
         self.assertIn("GET /api/status", [f"{r.method} {r.path}" for r in ROUTE_REGISTRY.all().values()])
 
+    def test_status_incremental_logs(self):
+        """v1.8：since 只返回新日志；后端重启 seq 归零时回退到最近日志。"""
+        base = self._get("/api/status")
+        seq0 = base["log_seq"]
+        for i in range(3):
+            self.engine.log(f"line-{i}")
+        inc = self._get(f"/api/status?since={seq0}")
+        self.assertEqual([item["text"] for item in inc["logs"]], ["line-0", "line-1", "line-2"])
+        self.assertEqual(self._get(f"/api/status?since={inc['log_seq']}")["logs"], [])
+        self.assertGreaterEqual(len(self._get("/api/status?since=0")["logs"]), 3)
+        # 模拟后端重启：客户端 seq 超前于服务端
+        with self.api._lock:
+            self.api._seq = 0
+            self.api._logs.clear()
+        self.engine.log("after-restart")
+        restarted = self._get(f"/api/status?since={inc['log_seq']}")
+        self.assertEqual([item["text"] for item in restarted["logs"]], ["after-restart"])
+
     def test_pulse_compat_route(self):
         self._get("/pulse?addr=I0.1&count=1&width=0.01")
         time.sleep(0.05)

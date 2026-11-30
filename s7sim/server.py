@@ -49,11 +49,17 @@ class ApiServer:
             if len(self._logs) > 300:
                 del self._logs[: len(self._logs) - 300]
 
-    def status(self) -> dict[str, Any]:
+    def status(self, since: int = 0) -> dict[str, Any]:
+        """完整状态；since>0 时日志只返回 seq 更大的增量，前端每 500ms 轮询可省去全量日志序列化。"""
         data = self.engine.status()
         with self._lock:
             data["log_seq"] = self._seq
-            data["logs"] = list(self._logs[-200:])
+            if since > 0 and since <= self._seq:
+                data["logs"] = [item for item in self._logs if item["seq"] > since][-200:]
+            else:
+                # 首次拉取（since=0）或客户端 seq 超前（后端重启）时给最近 200 条，
+                # 前端据此重建日志面板并重置 lastSeq。
+                data["logs"] = list(self._logs[-200:])
         return data
 
     def index_bytes(self) -> bytes:
@@ -149,8 +155,12 @@ def index(api: ApiServer, handler: ApiHandler, _params: dict) -> None:
 
 
 @route("GET", "/api/status")
-def status(api: ApiServer, handler: ApiHandler, _params: dict) -> None:
-    handler._json(200, api.status())
+def status(api: ApiServer, handler: ApiHandler, params: dict) -> None:
+    try:
+        since = max(0, int(params.get("since", 0)))
+    except (TypeError, ValueError):
+        since = 0
+    handler._json(200, api.status(since=since))
 
 
 @route("GET", "/api/config")

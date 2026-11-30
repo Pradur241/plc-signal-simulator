@@ -93,6 +93,8 @@ class AutoManager:
             if task is None or task.stop_evt.is_set():
                 raise ValueError(f"{addr} 没有运行中的自动规则")
             task.stop_evt.set()
+            # 立即移除已停止任务，释放其持有的 Thread 对象与快照数据
+            self._tasks.pop(addr, None)
         self._log(f"[auto] {addr} 已停止")
         return task.snapshot()
 
