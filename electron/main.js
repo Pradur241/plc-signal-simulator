@@ -15,11 +15,14 @@ let startFailed = false;
 
 const DEV = !app.isPackaged;
 
+// 产品名同时决定 userData 目录与窗口/任务栏名称，dev 与打包保持一致。
+app.setName('Signal Forge');
+
 function backendExecutable() {
   const dir = DEV
-    ? path.join(__dirname, '..', 'dist', 's7sim-backend')
+    ? path.join(__dirname, '..', 'dist', 'signal-forge-backend')
     : path.join(process.resourcesPath, 'backend');
-  const name = process.platform === 'win32' ? 's7sim-backend.exe' : 's7sim-backend';
+  const name = process.platform === 'win32' ? 'signal-forge-backend.exe' : 'signal-forge-backend';
   return path.join(dir, name);
 }
 
@@ -93,12 +96,12 @@ function adjustPortForLinux(target) {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 780,
+    width: 1240,
+    height: 820,
     minWidth: 900,
     minHeight: 600,
     show: false,
-    title: 'S7 / Modbus 信号模拟器',
+    title: 'Signal Forge',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
@@ -126,7 +129,7 @@ function startBackend() {
     startFailed = true;
     dialog.showErrorBox(
       '后端缺失',
-      `未找到冻结后端（${backendExecutable()}），且 Linux 源码回退不可用。\n请先运行 scripts/build_backend 生成后端。`
+      `未找到冻结后端（${backendExecutable()}），且 Linux 源码回退不可用。\n请先运行 scripts/build_backend.py 生成后端。`
     );
     app.quit();
     return;
@@ -144,7 +147,7 @@ function startBackend() {
   backend.stdout.on('data', (chunk) => {
     stdoutBuf += String(chunk);
     process.stdout.write(`[backend] ${chunk}`);
-    const m = stdoutBuf.match(/S7SIM_READY\s+http:\/\/127\.0\.0\.1:(\d+)\//);
+    const m = stdoutBuf.match(/(?:SIGNALFORGE|S7SIM)_READY\s+http:\/\/127\.0\.0\.1:(\d+)\//);
     if (m && !loaded && mainWindow) {
       loaded = true;
       mainWindow.loadURL(`http://127.0.0.1:${m[1]}/`);

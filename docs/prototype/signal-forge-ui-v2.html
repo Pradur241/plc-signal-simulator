@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIGNAL FORGE · UI DESIGN v2 — 设计稿查看器</title>
+<style>
+/* ============================================================
+   SIGNAL FORGE v2 — 冷钢仪表台 / 设计令牌
+   ============================================================ */
+:root{
+  --brand:#0E7C86; --brand-hover:#0A6972; --brand-soft:#E3F2F3; --brand-border:#B6DBDE;
+  --accent:#C77B18; --warning:#C77B18; --warning-soft:#FBF0DF;
+  --success:#1A9E6B; --success-soft:#E6F4EE;
+  --danger:#C0392B; --danger-soft:#F9E9E7;
+  --info:#2E6FB7; --info-soft:#E8F0FA;
+  --bg-app:#EEF1F2; --bg-surface:#F7F9F9; --bg-raised:#FFFFFF; --bg-inset:#E6EBEC;
+  --grid-line:rgba(14,124,134,.045);
+  --border-subtle:#DDE4E5; --border-strong:#C2CCCE;
+  --text-primary:#16262B; --text-secondary:#52656B; --text-tertiary:#85979C; --text-inverse:#FFFFFF;
+  --led-bit-on:#1FBF7A; --led-reg-on:#1FA6B5; --led-off-core:#B9C6C8; --led-off-ring:#A9B6B8;
+  --led-ring:#0F2A2E; --led-glow:rgba(31,191,122,.45); --led-glow-soft:#D9F2E6;
+  --din-a:#EFF2F2; --din-b:#D8DFE0; --din-hi:rgba(255,255,255,.92); --din-screw:#A9B6B8; --din-label:#5C6D72;
+  --term-bg:#0E1A1D; --term-bg-alt:#132327; --term-ink:#C7D6D3; --term-muted:#5F7E80;
+  --term-time:#5B7A7D; --term-tx:#E0A94B; --term-rx:#35C08A; --term-data:#57C7D4;
+  --term-err:#E36B5B; --term-cursor:#57C7D4;
+  --font-sans:"Inter",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --font-mono:"JetBrains Mono","IBM Plex Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --viewer-h:44px;
+}
+html[data-theme="dark"]{
+  --brand:#3FBCC4; --brand-hover:#57CDD3; --brand-soft:#16383C; --brand-border:#2C5C62;
+  --warning:#E0A94B; --warning-soft:#3A2C16;
+  --success:#2FD28C; --success-soft:#14382C;
+  --danger:#E0685A; --danger-soft:#3A1E1B;
+  --info:#6BA3D8; --info-soft:#1B2E42;
+  --bg-app:#10191C; --bg-surface:#162125; --bg-raised:#1C2A2F; --bg-inset:#0D1619;
+  --grid-line:rgba(63,188,196,.06);
+  --border-subtle:#2A3A3F; --border-strong:#3C5055;
+  --text-primary:#E4EEEF; --text-secondary:#9FB3B6; --text-tertiary:#6B8286; --text-inverse:#0E1A1D;
+  --led-bit-on:#2FD28C; --led-reg-on:#3FCBD8; --led-off-core:#45616A; --led-off-ring:#314850;
+  --led-ring:#081417; --led-glow:rgba(47,210,140,.5); --led-glow-soft:#164032;
+  --din-a:#35454A; --din-b:#223034; --din-hi:rgba(255,255,255,.14); --din-screw:#5C737B; --din-label:#9FB3B6;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;margin:0;padding:0;}
+body{
+  font-family:var(--font-sans); font-size:12px; line-height:1.45; font-weight:400;
+  background:var(--bg-app); color:var(--text-primary); overflow:hidden;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+.numeric{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"zero" 1;}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"zero" 1;}
+button,input,select,textarea{font:inherit;color:inherit;}
+button{cursor:pointer;}
+:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg-app),0 0 0 4px var(--brand)!important;position:relative;z-index:5;}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:4px;border:2px solid transparent;background-clip:padding-box;}
+::-webkit-scrollbar-track{background:transparent;}
+[hidden]{display:none!important;}
+
+/* ---------- 设计稿导航条（不属于产品 UI） ---------- */
+.viewer-bar{
+  height:var(--viewer-h); display:flex; align-items:center; gap:14px; padding:0 14px;
+  background:#182326; color:#D6E4E5; border-bottom:1px solid #0C1416; position:relative; z-index:100;
+  font-size:11px; letter-spacing:.02em;
+}
+.viewer-brand{font-family:var(--font-mono);font-weight:600;font-size:11px;letter-spacing:.12em;color:#5FCBD1;white-space:nowrap;}
+.viewer-brand::after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#E0A94B;margin-left:8px;vertical-align:2px;}
+.viewer-divider{width:1px;height:18px;background:#334448;}
+.viewer-screen-label{font-family:var(--font-mono);color:#8FA8AA;font-size:11px;white-space:nowrap;min-width:128px;}
+.viewer-screen-label b{color:#E9F3F3;font-weight:600;}
+.viewer-nav{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;}
+.viewer-nav::-webkit-scrollbar{display:none;}
+.v-arrow{
+  width:22px;height:22px;flex:0 0 22px;display:grid;place-items:center;border:1px solid #3A4E52;
+  background:#223034;color:#B8CCCE;border-radius:4px;font-size:13px;line-height:1;padding:0;
+}
+.v-arrow:hover{background:#2B3D41;color:#5FCBD1;}
+.v-tab{
+  flex:0 0 auto;height:22px;padding:0 9px;border-radius:3px;border:1px solid #35474B;background:transparent;
+  color:#8FA8AA;font-size:10.5px;white-space:nowrap;
+}
+.v-tab:hover{color:#D6E4E5;border-color:#4A6266;}
+.v-tab.active{background:#1B4A50;border-color:#3FBCC4;color:#8EE4E8;font-weight:500;}
+
+/* ---------- 舞台 / 应用外壳 ---------- */
+.app-stage{height:calc(100vh - var(--viewer-h));width:100%;overflow:hidden;position:relative;}
+.app-shell{
+  display:grid; height:100%; width:100%;
+  grid-template-columns:64px 300px minmax(0,1fr);
+  grid-template-rows:56px minmax(0,1fr);
+  grid-template-areas:"top top top" "rail bay main";
+  background:var(--bg-app);
+}
+
+/* ---------- 顶栏 ---------- */
+.top{grid-area:top;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--bg-surface);border-bottom:1px solid var(--border-subtle);min-width:0;}
+.brand-lockup{display:flex;align-items:baseline;gap:9px;flex:0 0 auto;}
+.brand-word{font-family:var(--font-mono);font-weight:600;font-size:14px;letter-spacing:.12em;color:var(--brand);white-space:nowrap;}
+.brand-cn{font-size:11px;color:var(--text-tertiary);white-space:nowrap;}
+.top-spacer{flex:1;min-width:0;}
+.pill{height:26px;display:inline-flex;align-items:center;gap:8px;padding:0 10px;border-radius:999px;background:var(--bg-raised);border:1px solid var(--border-subtle);font-size:11px;font-weight:500;white-space:nowrap;}
+.pill-dot{width:7px;height:7px;border-radius:50%;background:var(--led-off-core);box-shadow:0 0 0 3px var(--bg-inset);flex:0 0 auto;}
+.pill.running .pill-dot{background:var(--led-bit-on);box-shadow:0 0 0 3px var(--led-glow-soft),0 0 6px var(--led-glow);}
+.pill.starting .pill-dot,.pill.stopping .pill-dot{background:var(--warning);box-shadow:0 0 0 3px var(--warning-soft);animation:breathe 1.2s var(--ease) infinite;}
+.pill.error{background:var(--danger-soft);border-color:var(--danger);color:var(--danger);}
+.pill.error .pill-dot{background:var(--danger);box-shadow:0 0 0 3px var(--danger-soft);animation:breathe 1.2s var(--ease) infinite;}
+.pill .pill-sub{color:var(--text-tertiary);font-family:var(--font-mono);font-size:10px;}
+.din-mods{display:flex;gap:8px;flex:0 0 auto;}
+.din-mod{
+  position:relative;width:112px;height:34px;border-radius:999px;padding:0 22px 0 12px;
+  background:linear-gradient(180deg,var(--din-a),var(--din-b));border:1px solid var(--border-strong);
+  box-shadow:inset 0 1px 0 var(--din-hi);display:flex;flex-direction:column;justify-content:center;gap:1px;
+}
+.din-mod::after{content:"";position:absolute;top:50%;right:9px;transform:translateY(-50%);width:10px;height:10px;border-radius:50%;background:var(--led-ring);box-shadow:inset 0 0 0 2px var(--led-ring);}
+.din-mod .mod-led{position:absolute;top:50%;right:9px;transform:translateY(-50%);width:6px;height:6px;border-radius:50%;background:var(--led-off-core);z-index:1;}
+.din-mod.on .mod-led{background:var(--led-bit-on);box-shadow:0 0 0 2px var(--led-glow-soft),0 0 5px var(--led-glow);}
+.din-mod.err .mod-led{background:var(--danger);box-shadow:0 0 0 2px var(--danger-soft),0 0 5px var(--danger);animation:breathe 1.2s var(--ease) infinite;}
+.din-mod.busy .mod-led{background:var(--warning);box-shadow:0 0 0 2px var(--warning-soft);animation:breathe 1.2s var(--ease) infinite;}
+.din-mod.na{background:repeating-linear-gradient(135deg,var(--bg-inset) 0 4px,var(--bg-surface) 4px 8px);}
+.din-mod-name{font-family:var(--font-mono);font-size:9px;font-weight:600;letter-spacing:.08em;color:var(--din-label);white-space:nowrap;}
+.din-mod-state{font-size:9px;color:var(--text-tertiary);white-space:nowrap;}
+.din-mod.on .din-mod-state{color:var(--success);}
+.din-mod.err .din-mod-state{color:var(--danger);}
+.din-mod.busy .din-mod-state{color:var(--warning);}
+.clock{font-size:12px;color:var(--text-secondary);white-space:nowrap;min-width:66px;text-align:right;}
+.icon-btn{
+  width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--border-strong);border-radius:6px;
+  background:var(--bg-raised);color:var(--text-secondary);padding:0;flex:0 0 auto;
+}
+.icon-btn:hover{color:var(--brand);border-color:var(--brand);background:var(--brand-soft);}
+.icon-btn svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+.top-log{position:relative;}
+.top-log-dot{position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 2px var(--bg-surface);}
+
+/* ---------- 模式导轨 ---------- */
+.rail{grid-area:rail;background:var(--bg-surface);border-right:1px solid var(--border-subtle);display:flex;flex-direction:column;padding:8px 0;gap:2px;z-index:6;}
+.rail-tab{
+  position:relative;width:100%;height:62px;border:0;background:transparent;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:5px;color:var(--text-tertiary);padding:0;
+}
+.rail-tab::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 2px 2px 0;background:transparent;}
+.rail-tab:hover{background:var(--bg-inset);color:var(--text-secondary);}
+.rail-tab.active{background:var(--brand-soft);color:var(--brand);}
+.rail-tab.active::before{background:var(--brand);}
+.rail-tab svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+.rail-tab .rail-label{font-size:10px;font-weight:500;letter-spacing:.02em;white-space:nowrap;}
+.rail-badge{
+  position:absolute;top:8px;right:8px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;
+  background:var(--bg-inset);border:1px solid var(--border-subtle);color:var(--text-secondary);
+  font-family:var(--font-mono);font-size:9px;line-height:12px;text-align:center;
+}
+.rail-tab.active .rail-badge{background:var(--bg-raised);border-color:var(--brand-border);color:var(--brand);}
+.rail-badge.live::after{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;background:var(--warning);margin-left:3px;vertical-align:2px;}
+.rail-badge .err-dot{display:inline-block;width:4px;height:4px;border-radius:0;background:var(--danger);margin-left:2px;vertical-align:2px;}
+.rail-spacer{flex:1;}
+.rail-foot{font-family:var(--font-mono);font-size:9px;color:var(--text-tertiary);writing-mode:vertical-rl;text-align:center;padding:8px 0;letter-spacing:.12em;}
+
+/* ---------- 配置侧舱 ---------- */
+.bay{grid-area:bay;background:var(--bg-surface);border-right:1px solid var(--border-subtle);display:flex;flex-direction:column;min-height:0;position:relative;z-index:5;}
+.bay.sheet-open{box-shadow:0 4px 16px rgba(16,40,45,.10);}
+.bay-head{height:40px;flex:0 0 40px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--border-subtle);}
+.bay-title{font-size:15px;font-weight:600;letter-spacing:.01em;}
+.bay-collapse{width:24px;height:24px;border:0;background:transparent;color:var(--text-tertiary);display:grid;place-items:center;border-radius:4px;padding:0;}
+.bay-collapse:hover{background:var(--bg-inset);color:var(--brand);}
+.bay-body{flex:1;overflow-y:auto;padding:16px;min-height:0;}
+.bay-sticky{flex:0 0 auto;padding:12px 16px;border-top:1px solid var(--border-subtle);background:var(--bg-surface);}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:6px;overflow:hidden;background:var(--bg-inset);}
+.seg button{height:28px;padding:0 13px;border:0;background:transparent;color:var(--text-secondary);font-size:12px;font-weight:500;}
+.seg button+button{border-left:1px solid var(--border-strong);}
+.seg button.active{background:var(--bg-raised);color:var(--brand);box-shadow:inset 0 -2px 0 var(--brand);}
+.seg.slim button{height:24px;padding:0 9px;font-size:11px;}
+.bay-section{margin-top:20px;}
+.bay-section:first-child{margin-top:0;}
+.sec-title{font-size:11px;font-weight:600;color:var(--text-secondary);letter-spacing:.08em;text-transform:uppercase;margin:0 0 10px;display:flex;align-items:center;gap:8px;}
+.sec-title::after{content:"";flex:1;height:1px;background:var(--border-subtle);}
+.field{margin-bottom:12px;position:relative;}
+.field label{display:block;font-size:11px;color:var(--text-tertiary);margin-bottom:5px;}
+.field label .req{color:var(--danger);margin-left:2px;}
+.input,.select,textarea.input{
+  width:100%;height:32px;border:1px solid var(--border-strong);border-radius:6px;background:var(--bg-raised);
+  padding:0 10px;font-size:13px;color:var(--text-primary);
+}
+textarea.input{height:auto;min-height:96px;padding:8px 10px;line-height:1.6;font-size:12px;resize:vertical;}
+.input:focus,.select:focus,textarea.input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft);}
+.input[readonly]{background:var(--bg-inset);color:var(--text-tertiary);}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.dirty-dot{position:absolute;top:0;right:0;width:4px;height:4px;border-radius:50%;background:var(--warning);z-index:2;}
+.field.has-dirty .input,.field.has-dirty .select{border-color:var(--warning);}
+
+/* DIN 模块槽（侧舱内，记忆点①） */
+.din-slot{
+  position:relative;border:1px solid var(--border-strong);border-radius:4px;padding:10px 12px 10px 14px;margin-bottom:8px;
+  background:linear-gradient(180deg,var(--din-a),var(--din-b));box-shadow:inset 0 1px 0 var(--din-hi);
+}
+.din-slot::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;border-radius:1px;background:var(--brand);opacity:.75;}
+.screw{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--din-screw);box-shadow:inset 0 1px 1px rgba(255,255,255,.5),inset 0 -1px 1px rgba(0,0,0,.25);}
+.screw.tl{top:5px;left:5px;} .screw.bl{bottom:5px;left:5px;}
+.din-slot .slot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-left:8px;}
+.din-slot .slot-name{font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--din-label);}
+.din-slot .slot-meta{font-size:10px;color:var(--text-tertiary);font-family:var(--font-mono);}
+.din-slot .slot-err{font-size:11px;color:var(--danger);padding-left:8px;margin-top:8px;font-family:var(--font-mono);}
+.din-slot.na{background:repeating-linear-gradient(135deg,var(--bg-inset) 0 5px,var(--bg-surface) 5px 10px);}
+.din-slot.na::before{background:var(--text-tertiary);}
+.slot-led{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:var(--text-tertiary);}
+.slot-led i{width:6px;height:6px;border-radius:50%;background:var(--led-off-core);display:inline-block;box-shadow:0 0 0 2px var(--led-ring);}
+.slot-led.on i{background:var(--led-bit-on);box-shadow:0 0 0 3px var(--led-glow-soft),0 0 6px var(--led-glow);}
+.slot-led.err i{background:var(--danger);box-shadow:0 0 0 3px var(--danger-soft);animation:breathe 1.2s var(--ease) infinite;}
+.slot-led.busy i{background:var(--warning);box-shadow:0 0 0 3px var(--warning-soft);animation:breathe 1.2s var(--ease) infinite;}
+
+/* 按钮层级 */
+.btn{height:32px;padding:0 14px;border-radius:6px;font-size:12px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;}
+.btn svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;}
+.btn-primary{background:var(--brand);color:#fff;border:1px solid var(--brand);}
+html[data-theme="dark"] .btn-primary{color:var(--text-inverse);}
+.btn-primary:hover:not(:disabled){background:var(--brand-hover);border-color:var(--brand-hover);transform:translateY(-1px);}
+.btn-secondary{background:var(--bg-raised);border:1px solid var(--border-strong);color:var(--text-primary);}
+.btn-secondary:hover:not(:disabled){border-color:var(--brand);color:var(--brand);background:var(--brand-soft);}
+.btn-ghost{background:transparent;border:1px solid transparent;color:var(--text-secondary);}
+.btn-ghost:hover:not(:disabled){background:var(--bg-inset);color:var(--brand);}
+.btn-danger{background:transparent;border:1px solid var(--danger);color:var(--danger);}
+.btn-danger:hover:not(:disabled){background:var(--danger-soft);}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important;}
+.btn-block{width:100%;}
+.btn-sm{height:26px;padding:0 9px;font-size:11px;}
+.btn-toggle{border:1px solid var(--warning);color:var(--warning);background:transparent;display:inline-flex;align-items:center;gap:7px;}
+.btn-toggle::before{content:"";width:4px;height:4px;background:currentColor;display:inline-block;}
+.btn-toggle.active{background:var(--warning-soft);}
+.btn-toggle.active::before{animation:blink 1.2s steps(1) infinite;}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;}
+.sticky-note{font-size:11px;color:var(--warning);margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.sticky-note i{width:4px;height:4px;border-radius:50%;background:var(--warning);}
+
+/* 规则列表 / 连接列表 */
+.mini-list{border:1px solid var(--border-subtle);border-radius:6px;overflow:hidden;}
+.mini-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg-raised);font-size:11px;border-bottom:1px solid var(--border-subtle);}
+.mini-item:last-child{border-bottom:0;}
+.mini-item .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mini-item .addr{font-family:var(--font-mono);font-size:12px;font-weight:600;}
+.tag{display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:3px;font-size:9px;font-weight:600;letter-spacing:.04em;}
+.tag-s7{background:var(--brand-soft);color:var(--brand);}
+.tag-mb{background:var(--warning-soft);color:var(--warning);}
+.tag-on{background:var(--success-soft);color:var(--success);}
+.tag-off{background:var(--bg-inset);color:var(--text-tertiary);}
+.tag-warn{background:var(--warning-soft);color:var(--warning);}
+.tag-err{background:var(--danger-soft);color:var(--danger);}
+
+/* ---------- 主舞台 ---------- */
+.main{grid-area:main;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;position:relative;}
+.main::before{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);background-size:24px 24px;pointer-events:none;}
+.main-scroll{position:relative;flex:1;overflow-y:auto;padding:16px;min-height:0;}
+.narrow-bar{
+  position:relative;height:44px;flex:0 0 44px;display:flex;align-items:center;gap:12px;padding:0 16px;
+  border-bottom:1px solid var(--border-subtle);background:var(--bg-surface);z-index:2;min-width:0;
+}
+.narrow-title{font-size:15px;font-weight:600;white-space:nowrap;}
+.narrow-sep{width:1px;height:18px;background:var(--border-subtle);flex:0 0 auto;}
+.filter-seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:6px;overflow:hidden;background:var(--bg-inset);flex:0 0 auto;}
+.filter-seg button{height:26px;padding:0 10px;border:0;background:transparent;color:var(--text-secondary);font-size:11px;white-space:nowrap;}
+.filter-seg button+button{border-left:1px solid var(--border-strong);}
+.filter-seg button.active{background:var(--bg-raised);color:var(--brand);font-weight:600;box-shadow:inset 0 -2px 0 var(--brand);}
+.filter-seg .cnt{font-family:var(--font-mono);opacity:.75;}
+.chan-count{font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary);white-space:nowrap;}
+.narrow-spacer{flex:1;min-width:0;}
+.narrow-extra{display:flex;gap:6px;}
+.config-warn{font-size:11px;color:var(--warning);background:var(--warning-soft);border:1px solid var(--warning);border-radius:3px;padding:3px 8px;white-space:nowrap;}
+
+/* 信号矩阵表 */
+.sig-wrap{position:relative;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:6px;overflow:hidden;}
+.sig-table{width:100%;border-collapse:collapse;table-layout:fixed;}
+.sig-table col.c-led{width:52px;} .sig-table col.c-proto{width:52px;}
+.sig-table col.c-addr{width:19%;} .sig-table col.c-name{width:16%;}
+.sig-table col.c-init{width:66px;} .sig-table col.c-cur{width:130px;} .sig-table col.c-act{width:168px;}
+.sig-table thead th{
+  height:30px;background:var(--bg-inset);border-bottom:1px solid var(--border-subtle);
+  font-size:11px;font-weight:500;color:var(--text-secondary);text-align:left;padding:0 8px;letter-spacing:.08em;text-transform:uppercase;
+}
+.sig-table thead th.numrap{text-align:right;padding-right:12px;}
+.sig-table tbody tr{height:40px;border-bottom:1px solid var(--border-subtle);position:relative;}
+.sig-table tbody tr:last-child{border-bottom:0;}
+.sig-table tbody tr:hover{background:var(--bg-raised);}
+.sig-table tbody tr.updated::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--brand);animation:fadeStrip .6s var(--ease) forwards;}
+.sig-table td{padding:0 8px;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sig-table td.cell-led{padding-left:14px;}
+.led-wrap{display:flex;align-items:center;gap:8px;}
+.wire{width:9px;height:1px;background:var(--border-strong);position:relative;flex:0 0 auto;}
+.wire::before{content:"";position:absolute;left:-2px;top:-2px;width:5px;height:5px;border:1px solid var(--border-strong);border-radius:1px;background:var(--bg-surface);}
+.led{
+  position:relative;width:14px;height:14px;border-radius:50%;border:2px solid var(--led-ring);
+  display:inline-grid;place-items:center;flex:0 0 auto;background:var(--bg-inset);
+}
+.led-core{width:6px;height:6px;border-radius:50%;background:var(--led-off-core);box-shadow:inset 0 0 0 1px var(--led-off-ring);transition:all 180ms var(--ease);}
+.led.reg .led-core{border-radius:1px;}
+.led.on .led-core{background:var(--led-bit-on);box-shadow:0 0 0 3px var(--led-glow-soft),0 0 6px var(--led-glow);animation:ledPop 180ms var(--ease);}
+.led.reg.on .led-core{background:var(--led-reg-on);box-shadow:0 0 0 3px var(--led-glow-soft),0 0 6px rgba(31,166,181,.45);}
+.led-text{font-size:10px;color:var(--text-tertiary);font-family:var(--font-mono);}
+.led.on + .led-text{color:var(--success);}
+.addr{font-family:var(--font-mono);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"zero" 1;color:var(--text-primary);}
+.name-cell{font-size:12px;color:var(--text-secondary);}
+.init-cell{font-size:12px;color:var(--text-secondary);font-family:var(--font-mono);background:var(--bg-inset);border:1px solid var(--border-subtle);border-radius:3px;height:22px;display:inline-flex;align-items:center;padding:0 6px;min-width:40px;justify-content:center;}
+.cur-cell{text-align:right;padding-right:12px;}
+.cur-val{font-family:var(--font-mono);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"zero" 1;color:var(--text-primary);transition:color 500ms var(--ease);}
+.cur-val.flash{color:var(--brand);}
+.cur-rel{font-size:10px;color:var(--text-tertiary);font-family:var(--font-mono);margin-left:6px;}
+.stale{font-size:10px;color:var(--warning);background:var(--warning-soft);border-radius:3px;padding:1px 5px;font-family:var(--font-sans);}
+.auto-badge{display:inline-flex;align-items:center;gap:4px;height:16px;padding:0 5px;border-radius:3px;background:var(--brand-soft);color:var(--brand);font-size:9px;font-weight:600;font-family:var(--font-mono);margin-left:7px;vertical-align:1px;position:relative;overflow:hidden;}
+.auto-badge::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 5px,rgba(63,188,196,.22) 5px 7px);animation:sweep 1.6s linear infinite;}
+.auto-badge.off{background:var(--bg-inset);color:var(--text-tertiary);}
+.auto-badge.off::after{display:none;}
+.auto-badge.bad{background:var(--danger-soft);color:var(--danger);}
+.auto-badge.bad::after{display:none;}
+.row-actions{display:flex;gap:2px;justify-content:flex-end;opacity:0;transition:opacity 140ms var(--ease);}
+.sig-table tbody tr:hover .row-actions,.row-actions:focus-within,.sig-table tbody tr.pop-anchor .row-actions{opacity:1;}
+.icon-act{width:24px;height:24px;border:0;background:transparent;border-radius:4px;color:var(--text-tertiary);display:grid;place-items:center;padding:0;font-size:12px;}
+.icon-act:hover{background:var(--bg-inset);color:var(--brand);}
+.icon-act.del:hover{color:var(--danger);}
+.icon-act.active{color:var(--warning);background:var(--warning-soft);}
+.icon-act:disabled{opacity:.3;cursor:not-allowed;}
+.icon-act svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+.add-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(100px,1fr) 76px auto;gap:8px;align-items:center;padding:12px;margin-top:12px;border:1px dashed var(--border-strong);border-radius:6px;background:var(--bg-surface);}
+.add-row .input{height:30px;font-size:12px;}
+.add-row .btn{width:100%;}
+.readonly-note{font-size:10px;color:var(--text-tertiary);margin-left:6px;}
+
+/* 空状态 */
+.empty-state{min-height:320px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:32px;color:var(--text-tertiary);}
+.empty-state .big-led{width:40px;height:40px;border-radius:50%;border:2px solid var(--led-ring);background:var(--bg-inset);display:grid;place-items:center;}
+.empty-state .big-led::after{content:"";width:12px;height:12px;border-radius:50%;background:var(--led-off-core);box-shadow:0 0 0 3px var(--led-off-ring);}
+.empty-state p{margin:0;font-size:12px;max-width:340px;}
+.empty-state code{font-family:var(--font-mono);color:var(--brand);}
+
+/* 客户端 */
+.conn-tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:12px;border-bottom:1px solid var(--border-subtle);}
+.conn-tab{flex:0 0 auto;min-width:190px;height:42px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-surface);display:flex;align-items:center;gap:8px;padding:0 10px;text-align:left;}
+.conn-tab:hover{background:var(--bg-raised);}
+.conn-tab.active{background:var(--brand-soft);border-color:var(--brand);box-shadow:inset 2px 0 0 var(--brand);}
+.conn-dot{width:7px;height:7px;border-radius:50%;background:var(--led-off-core);flex:0 0 auto;}
+.conn-tab.ok .conn-dot{background:var(--led-bit-on);box-shadow:0 0 0 3px var(--led-glow-soft);}
+.conn-tab.poll .conn-dot{background:var(--warning);box-shadow:0 0 0 3px var(--warning-soft);animation:breathe 1.2s var(--ease) infinite;}
+.conn-tab.err .conn-dot{background:var(--danger);box-shadow:0 0 0 3px var(--danger-soft);}
+.conn-tab.busy .conn-dot{background:var(--text-tertiary);}
+.conn-main{flex:1;min-width:0;}
+.conn-name{font-family:var(--font-mono);font-size:12px;font-weight:600;}
+.conn-addr{font-family:var(--font-mono);font-size:10px;color:var(--text-tertiary);}
+.conn-state{font-size:10px;color:var(--text-secondary);white-space:nowrap;}
+.conn-tab.poll .conn-state{color:var(--warning);}
+.conn-tab.ok .conn-state{color:var(--success);}
+.panel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.panel{background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:6px;padding:14px;min-width:0;}
+.panel-title{font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--text-secondary);text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+.panel-title::after{content:"";flex:1;height:1px;background:var(--border-subtle);}
+.summary-strip{display:flex;gap:20px;flex-wrap:wrap;font-size:11px;color:var(--text-secondary);margin-bottom:12px;}
+.summary-strip b{font-family:var(--font-mono);font-size:13px;color:var(--text-primary);font-weight:600;margin-left:5px;}
+.read-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;}
+.read-row .field{margin:0;flex:1;min-width:96px;}
+.read-actions{display:flex;gap:8px;align-items:center;padding-top:10px;flex-wrap:wrap;}
+.result-box{margin-top:12px;border:1px solid var(--border-subtle);border-radius:6px;overflow:hidden;}
+.result-line{display:flex;gap:10px;align-items:baseline;padding:10px 12px;background:var(--bg-raised);font-size:11px;}
+.result-line .tag{font-family:var(--font-mono);}
+.result-line .val{font-family:var(--font-mono);font-size:12px;color:var(--text-primary);}
+.result-line .hex{font-family:var(--font-mono);font-size:11px;color:var(--brand);word-break:break-all;}
+.result-err{background:var(--danger-soft);color:var(--danger);font-size:11px;padding:8px 12px;border-top:1px solid var(--danger);}
+.pkt-table{width:100%;border-collapse:collapse;table-layout:fixed;font-family:var(--font-mono);font-size:11px;}
+.pkt-table th{height:28px;text-align:left;padding:0 10px;background:var(--bg-inset);border-bottom:1px solid var(--border-subtle);color:var(--text-secondary);font-size:10px;font-weight:500;letter-spacing:.08em;}
+.pkt-table th:nth-child(1){width:72px;} .pkt-table th:nth-child(2){width:28px;} .pkt-table th:nth-child(3){width:56px;}
+.pkt-table td{padding:0 10px;height:28px;border-bottom:1px solid var(--border-subtle);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pkt-table tr{cursor:pointer;}
+.pkt-table tbody tr:hover{background:var(--bg-raised);}
+.pkt-table .time{color:var(--term-time);}
+.pkt-table .dir-tx{color:var(--warning);font-weight:600;}
+.pkt-table .dir-rx{color:var(--success);font-weight:600;}
+.pkt-table .dir-data{color:var(--info);font-weight:600;}
+.pkt-table .data{color:var(--term-data);}
+.pkt-table .ok{color:var(--success);}
+.pkt-detail{background:var(--term-bg);color:var(--term-ink);padding:8px 12px;font-family:var(--font-mono);font-size:10.5px;line-height:1.7;border-bottom:1px solid var(--border-subtle);word-break:break-all;}
+.pkt-detail em{font-style:normal;color:var(--term-muted);}
+.pkt-detail b{font-weight:500;color:var(--term-data);}
+
+/* 批量 / 报文 */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;min-height:0;}
+.code-input{
+  width:100%;min-height:300px;background:var(--term-bg);color:var(--term-ink);border:1px solid var(--border-strong);
+  border-radius:6px;  padding:12px 14px;font-family:var(--font-mono);font-size:12px;line-height:1.7;resize:vertical;
+  white-space:pre;overflow:auto;
+  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"zero" 1;
+}
+.code-input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft);}
+.code-input .k{color:var(--term-data);} .code-input .s{color:var(--term-tx);} .code-input .n{color:var(--term-rx);}
+.validation{margin-top:10px;font-size:11px;color:var(--text-secondary);display:flex;align-items:center;gap:8px;}
+.validation .dot{width:6px;height:6px;border-radius:50%;background:var(--success);}
+.alert-box{border:1px solid var(--danger);background:var(--danger-soft);color:var(--danger);border-radius:6px;padding:12px 14px;font-size:12px;font-weight:500;margin-bottom:12px;}
+.alert-box .a-title{font-family:var(--font-mono);font-size:12px;font-weight:600;margin-bottom:4px;}
+.detail-list{border:1px solid var(--border-subtle);border-radius:6px;overflow:hidden;}
+.detail-row{display:flex;gap:8px;align-items:center;padding:8px 10px;font-size:11px;border-bottom:1px solid var(--border-subtle);background:var(--bg-raised);font-family:var(--font-mono);}
+.detail-row:last-child{border-bottom:0;}
+.detail-row .mark{width:14px;font-weight:600;}
+.detail-row.fail .mark{color:var(--danger);} .detail-row.ok .mark{color:var(--success);}
+.detail-row.muted{color:var(--text-tertiary);background:var(--bg-surface);}
+.hex-view{
+  background:var(--term-bg);color:var(--term-ink);border:1px solid var(--border-strong);border-radius:6px;
+  padding:12px 14px;font-family:var(--font-mono);font-size:11px;line-height:1.9;word-break:break-all;
+  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"zero" 1;
+}
+.hex-view .h-mbap{color:var(--term-muted);} .hex-view .h-fc{color:var(--term-data);}
+.hex-view .h-addr{color:var(--term-ink);} .hex-view .h-data{color:var(--term-tx);}
+.parse-kv{display:grid;grid-template-columns:86px 1fr;gap:8px 12px;font-size:12px;padding:12px 0;border-bottom:1px solid var(--border-subtle);}
+.parse-kv dt{color:var(--text-tertiary);font-size:11px;}
+.parse-kv dd{margin:0;font-family:var(--font-mono);font-size:12px;color:var(--text-primary);}
+.parse-head{font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--brand);margin-bottom:10px;letter-spacing:.04em;}
+.write-summary{font-size:11px;color:var(--text-secondary);margin:12px 0 8px;}
+
+/* ---------- Popover 危险确认 ---------- */
+.popover{
+  position:absolute;z-index:60;width:260px;background:var(--bg-raised);border:1px solid var(--danger);
+  border-radius:6px;box-shadow:0 4px 16px rgba(16,40,45,.10);padding:12px;
+}
+.popover::before{content:"";position:absolute;top:-5px;right:18px;width:8px;height:8px;background:var(--bg-raised);border-left:1px solid var(--danger);border-top:1px solid var(--danger);transform:rotate(45deg);}
+.pop-title{font-size:12px;font-weight:600;color:var(--danger);margin-bottom:6px;}
+.pop-desc{font-size:11px;color:var(--text-secondary);line-height:1.55;margin-bottom:12px;}
+.pop-actions{display:flex;justify-content:flex-end;gap:8px;}
+.scrim{position:absolute;inset:0;background:rgba(8,20,23,.35);z-index:40;}
+
+/* 操作反馈 toast（设计稿辅助） */
+.toast{
+  position:absolute;left:50%;bottom:196px;transform:translate(-50%,8px);z-index:90;
+  background:var(--bg-raised);color:var(--text-primary);border:1px solid var(--brand);
+  border-left:3px solid var(--brand);border-radius:6px;padding:9px 14px;font-size:12px;
+  box-shadow:0 4px 16px rgba(16,40,45,.10);opacity:0;pointer-events:none;
+  transition:opacity 180ms var(--ease),transform 180ms var(--ease);white-space:nowrap;max-width:80vw;overflow:hidden;text-overflow:ellipsis;
+}
+.toast.show{opacity:1;transform:translate(-50%,0);}
+
+/* ---------- 动效 ---------- */
+@keyframes breathe{0%,100%{opacity:1;}50%{opacity:.35;}}
+@keyframes blink{0%,49%{opacity:1;}50%,100%{opacity:.2;}}
+@keyframes ledPop{0%{transform:scale(.85);}100%{transform:scale(1);}}
+@keyframes fadeStrip{0%{opacity:1;}100%{opacity:0;}}
+@keyframes sweep{0%{transform:translateX(-100%);}100%{transform:translateX(100%);}}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important;}
+  .led.on .led-core{box-shadow:0 0 0 3px var(--led-glow-soft),0 0 6px var(--led-glow);}
+  .auto-badge::after{background:repeating-linear-gradient(90deg,transparent 0 4px,rgba(63,188,196,.3) 4px 6px);}
+}
+
+/* ---------- 响应式（按浏览器窗口） ---------- */
+@media (max-width:1100px){
+  .app-shell{grid-template-columns:56px 260px minmax(0,1fr);}
+  .bay{width:260px;}
+  .sig-table col.c-addr{width:17%;} .sig-table col.c-name{width:13%;}
+  .sig-table col.c-act{width:140px;}
+  .panel-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:900px){
+  .app-shell{grid-template-columns:56px minmax(0,1fr);grid-template-areas:"top top" "rail main";}
+  .bay{position:absolute;top:56px;bottom:0;left:56px;width:300px;z-index:50;transform:translateX(-110%);transition:transform 220ms var(--ease);}
+  .bay.sheet-open{transform:translateX(0);}
+  .split{grid-template-columns:1fr;}
+  .sig-table col.c-addr{width:20%;} .sig-table col.c-name{width:16%;}
+}
+@media (max-width:600px){
+  .app-shell{grid-template-columns:52px minmax(0,1fr);grid-template-rows:48px minmax(0,1fr);}
+  .top{padding:0 10px;gap:8px;}
+  .brand-cn,.din-mods,.clock,.top .narrow-extra{display:none;}
+  .rail{width:52px;}
+  .rail-tab{height:56px;}
+  .narrow-bar{height:40px;flex:0 0 40px;padding:0 10px;gap:8px;}
+  .narrow-title{font-size:13px;}
+  .narrow-sep,.chan-count{display:none;}
+  .main-scroll{padding:10px;}
+}
+
+/* ---------- 屏 7：容器内复刻 ≤600px 断点（.viewport-mobile 作用域） ---------- */
+.phone-stage{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,var(--bg-surface),var(--bg-app) 70%);}
+.phone-frame{width:390px;height:780px;border:9px solid #182326;border-radius:30px;overflow:hidden;box-shadow:0 16px 48px rgba(8,20,23,.35);position:relative;background:var(--bg-app);}
+.phone-notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:120px;height:16px;background:#182326;border-radius:0 0 12px 12px;z-index:70;}
+.viewport-mobile{grid-template-columns:52px minmax(0,1fr)!important;grid-template-rows:48px minmax(0,1fr)!important;grid-template-areas:"top top" "rail main"!important;}
+.viewport-mobile .brand-cn,.viewport-mobile .din-mods,.viewport-mobile .clock{display:none;}
+.viewport-mobile .top{padding:0 10px;gap:8px;height:48px;}
+.viewport-mobile .brand-word{font-size:12px;}
+.viewport-mobile .rail{width:52px;}
+.viewport-mobile .rail-tab{height:56px;}
+.viewport-mobile .rail-tab .rail-label{font-size:9px;}
+.viewport-mobile .rail-badge{top:6px;right:5px;}
+.viewport-mobile .bay{position:absolute;top:48px;bottom:0;left:52px;width:min(300px,calc(100% - 52px));z-index:50;transform:translateX(-110%);transition:transform 220ms var(--ease);box-shadow:0 4px 16px rgba(16,40,45,.10);}
+.viewport-mobile .bay.sheet-open{transform:translateX(0);}
+.viewport-mobile .bay-head{height:36px;flex-basis:36px;}
+.viewport-mobile .narrow-bar{height:40px;flex-basis:40px;padding:0 10px;gap:8px;}
+.viewport-mobile .narrow-title{font-size:13px;}
+.viewport-mobile .narrow-sep,.viewport-mobile .chan-count,.viewport-mobile .narrow-extra{display:none;}
+.viewport-mobile .filter-seg button{padding:0 6px;font-size:10px;}
+.viewport-mobile .main-scroll{padding:10px;}
+.viewport-mobile .sig-wrap{border-radius:4px;}
+.viewport-mobile .sig-table,.viewport-mobile .sig-table tbody,.viewport-mobile .sig-table tr,.viewport-mobile .sig-table td{display:block;width:100%;}
+.viewport-mobile .sig-table thead{display:none;}
+.viewport-mobile .sig-table tbody tr{height:auto;min-height:88px;padding:8px 10px;position:relative;border-bottom:1px solid var(--border-subtle);display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto auto;gap:4px 8px;}
+.viewport-mobile .sig-table td{padding:0!important;white-space:normal;}
+.viewport-mobile .sig-table td.cell-led{grid-column:1;grid-row:1;display:flex;align-items:center;gap:6px;}
+.viewport-mobile .sig-table td.cell-proto{grid-column:2;grid-row:1;text-align:right;}
+.viewport-mobile .sig-table td.cell-addr{grid-column:1;grid-row:2;font-size:12px;}
+.viewport-mobile .sig-table td.cell-name{grid-column:2;grid-row:2;text-align:right;font-size:10px;}
+.viewport-mobile .sig-table td.cell-init{grid-column:1;grid-row:3;}
+.viewport-mobile .sig-table td.cell-cur{grid-column:2;grid-row:3;text-align:right;white-space:nowrap;}
+.viewport-mobile .sig-table td.cell-act{grid-column:1/-1;grid-row:4;}
+.viewport-mobile .row-actions{opacity:1;justify-content:flex-start;border-top:1px dashed var(--border-subtle);padding-top:4px;}
+.viewport-mobile .icon-act{width:32px;height:32px;}
+.viewport-mobile .add-row{grid-template-columns:1fr 1fr;gap:6px;padding:8px;}
+.viewport-mobile .add-row .input:nth-child(2){display:none;}
+.viewport-mobile .add-row .btn{grid-column:1/-1;}
+.viewport-mobile .popover{right:8px;top:44px;}
+
+/* 屏 7 的移动端掩膜按钮 */
+.mobile-bay-toggle{display:none;}
+.viewport-mobile .mobile-bay-toggle{display:grid;}
+
+/* ============================================================
+   屏 8：事件日志 / EVENT ARCHIVE（rail 第 5 个读取模式）
+   ============================================================ */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+
+/* main 内四区容器 */
+.archive-page{display:flex;flex-direction:column;height:100%;min-height:0;position:relative;}
+.archive-filter-toggle{display:none;align-self:flex-start;margin:6px 16px 0;}
+
+/* 统计条：仪表带非卡片 */
+.stat-strip{flex:0 0 64px;height:64px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--bg-surface);border-bottom:1px solid var(--border-subtle);}
+.stat-cell{position:relative;min-width:0;padding:0 16px;display:flex;flex-direction:column;justify-content:center;gap:4px;}
+.stat-cell+.stat-cell{border-left:1px solid var(--border-subtle);}
+.stat-mark{position:absolute;left:0;top:20px;width:2px;height:24px;background:var(--brand);}
+.stat-cell.muted .stat-mark{background:var(--border-strong);}
+.stat-cell.danger .stat-mark{background:var(--danger);}
+.stat-label{font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;color:var(--text-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.stat-value{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:18px;font-weight:600;color:var(--text-primary);line-height:1;}
+.stat-cell.danger .stat-value{color:var(--danger);}
+.stat-unit{font-size:10px;color:var(--text-tertiary);margin-left:4px;font-family:var(--font-sans);font-weight:400;}
+
+/* 筛选栏 */
+.archive-filter{flex:0 0 auto;background:var(--bg-surface);border-bottom:1px solid var(--border-subtle);padding:0 16px;}
+.archive-filter .filter-line{min-height:44px;display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;padding:6px 0;transition:min-height 180ms var(--ease);}
+.archive-filter.advanced .filter-line{min-height:80px;align-content:center;}
+.archive-filter .input,.archive-filter .select{height:32px;border:1px solid var(--border-strong);border-radius:6px;background:var(--bg-raised);padding:0 10px;font-size:13px;color:var(--text-primary);}
+.archive-filter .input:focus,.archive-filter .select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft);}
+.archive-filter .input[type=date]{width:140px;flex:0 0 140px;font-family:var(--font-mono);font-size:12px;}
+.archive-filter .input.date-err{border-color:var(--danger);box-shadow:0 0 0 3px var(--danger-soft);}
+.archive-filter .filter-tag-select{width:132px;flex:0 0 132px;}
+.archive-filter .filter-source-select{width:120px;flex:0 0 120px;}
+.archive-filter .filter-search{flex:1;min-width:200px;}
+.archive-filter .filter-to{font-size:11px;color:var(--text-tertiary);white-space:nowrap;}
+.archive-filter .filter-seg button{height:26px;padding:0 9px;}
+.filter-chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:3px;background:var(--brand-soft);color:var(--brand);border:1px solid var(--brand-border);font-size:11px;}
+.chip-x{width:10px;height:10px;line-height:10px;text-align:center;border:0;background:transparent;color:var(--brand);font-size:11px;padding:0;cursor:pointer;}
+.chip-x:hover{color:var(--danger);}
+.chip-clear{border:0;background:transparent;color:var(--text-tertiary);font-size:11px;padding:2px 6px;}
+.chip-clear:hover{color:var(--brand);}
+.chip-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:24px;padding:0 0 6px;}
+.search-hit{background:var(--brand-soft);color:var(--brand);box-shadow:inset 0 -1px 0 var(--brand);border-radius:2px;}
+html[data-theme="dark"] .search-hit{background:rgba(63,188,196,.16);}
+
+/* 归档表格 */
+.archive-table-wrap{flex:1;min-height:0;overflow:auto;position:relative;}
+.log-table{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--bg-surface);}
+.log-table col.c-time{width:96px} .log-table col.c-level{width:72px} .log-table col.c-tag{width:88px}
+.log-table col.c-source{width:104px} .log-table col.c-target{width:132px} .log-table col.c-act{width:72px}
+.log-table thead th{height:32px;background:var(--bg-inset);border-bottom:1px solid var(--border-subtle);font-size:11px;font-weight:500;color:var(--text-secondary);letter-spacing:.08em;text-transform:uppercase;text-align:left;padding:0 8px;position:sticky;top:0;z-index:2;}
+.log-table tbody tr.log-row{height:36px;border-bottom:1px solid var(--border-subtle);position:relative;outline:none;cursor:pointer;}
+.log-table tbody tr.log-row:hover{background:var(--bg-raised);}
+.log-table tbody tr.log-row.sel{background:var(--brand-soft);}
+.log-table tbody tr.log-row.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--brand);z-index:1;}
+.log-table tbody tr.log-row.fresh::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--brand);animation:fadeStrip .6s var(--ease) forwards;z-index:1;}
+.log-table tbody tr.log-row.err::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--danger);z-index:1;}
+.log-table tbody td{padding:0 8px;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--text-primary);}
+.log-table .c-time{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:11px;color:var(--text-secondary);}
+.log-table .c-level{padding-left:10px;}
+.log-table .c-act{text-align:right;}
+.log-table tr.log-row .row-actions{opacity:0;}
+.log-table tr.log-row:hover .row-actions,.log-table tr.log-row:focus-within .row-actions{opacity:1;}
+.lvl{display:inline-flex;align-items:center;gap:3px;height:16px;padding:0 5px;border-radius:3px;font-size:9px;font-weight:600;letter-spacing:.04em;border:1px solid transparent;}
+.lvl-glyph{font-family:var(--font-mono);font-size:9px;line-height:1;}
+.lvl-info{background:var(--brand-soft);color:var(--brand);border-color:var(--brand-border);}
+.lvl-action{background:var(--warning-soft);color:var(--warning);border-color:var(--warning-soft);}
+.lvl-warn{background:var(--warning-soft);color:var(--warning);border-color:var(--warning);}
+.lvl-error{background:var(--danger-soft);color:var(--danger);border-color:var(--danger);}
+.cat-tag{background:var(--bg-inset);color:var(--text-secondary);}
+.hex-inline{font-family:var(--font-mono);color:var(--brand);}
+.row-detail>td{background:var(--bg-inset);padding:12px 16px;white-space:normal;vertical-align:top;}
+.kv-grid{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:11px;max-width:560px;}
+.kv-grid dt{color:var(--text-tertiary);}
+.kv-grid dd{margin:0;color:var(--text-primary);}
+.frame-block{margin-top:10px;max-width:720px;background:var(--term-bg);color:var(--term-ink);font-family:var(--font-mono);font-size:10.5px;line-height:1.7;padding:8px 12px;border-radius:3px;word-break:break-all;}
+.frame-block em{font-style:normal;color:var(--term-muted);}
+.frame-block b{font-weight:500;color:var(--term-data);}
+.frame-block .hex{color:var(--term-tx);}
+.detail-copy{margin-left:8px;margin-top:8px;}
+
+/* 分页条 */
+.archive-pager{flex:0 0 44px;height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;border-top:1px solid var(--border-subtle);background:var(--bg-surface);}
+.pg-info{font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary);white-space:nowrap;}
+.pg-nav{display:flex;align-items:center;gap:4px;margin-left:auto;}
+.pg-btn{width:28px;height:26px;border:1px solid var(--border-strong);border-radius:3px;background:var(--bg-raised);color:var(--text-secondary);font-family:var(--font-mono);font-size:11px;display:grid;place-items:center;padding:0;}
+.pg-btn:hover:not(:disabled){border-color:var(--brand);color:var(--brand);}
+.pg-btn:disabled{opacity:.4;cursor:not-allowed;}
+.pg-current{background:var(--bg-raised);color:var(--brand);border-color:var(--brand);box-shadow:inset 0 -2px 0 var(--brand);}
+.pg-gap{font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary);padding:0 2px;}
+.archive-pager .select{width:72px;height:26px;font-size:11px;padding:0 6px;}
+
+/* 空态 */
+.archive-empty{min-height:320px;}
+
+/* 侧舱 DIN 铭牌 */
+.nameplate{position:relative;border:1px solid var(--border-strong);border-radius:4px;padding:10px 12px 10px 14px;background:linear-gradient(180deg,var(--din-a),var(--din-b));box-shadow:inset 0 1px 0 var(--din-hi);}
+.nameplate::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;border-radius:1px;background:var(--brand);}
+.nameplate .screw.tl{top:4px;right:5px;left:auto;} .nameplate .screw.bl{bottom:4px;left:5px;}
+.np-head{display:flex;align-items:center;justify-content:space-between;padding-left:8px;margin-bottom:8px;}
+.np-head .np-title{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;color:var(--din-label);}
+.np-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:10px;padding-left:8px;}
+.np-kv dt{color:var(--text-tertiary);}
+.np-kv dd{margin:0;color:var(--text-primary);font-family:var(--font-mono);word-break:break-all;}
+
+/* SQLite 存储规格浮层 */
+.spec-panel{position:absolute;left:16px;right:16px;top:52px;bottom:16px;z-index:30;background:var(--bg-surface);border:1px solid var(--border-strong);border-radius:6px;box-shadow:0 8px 28px rgba(8,20,23,.28);display:flex;flex-direction:column;overflow:hidden;}
+.spec-head{height:44px;flex:0 0 44px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--border-subtle);}
+.spec-title{font-family:var(--font-mono);font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--brand);}
+.spec-body{flex:1;min-height:0;overflow-y:auto;padding:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-content:start;}
+.spec-block{min-width:0;}
+.spec-block h4{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--text-secondary);text-transform:uppercase;margin:0 0 8px;}
+.spec-code{background:var(--term-bg);color:var(--term-ink);font-family:var(--font-mono);font-size:10.5px;line-height:1.7;padding:10px 12px;border-radius:4px;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto;}
+.spec-code b{color:var(--term-data);font-weight:500;}
+.spec-code .k{color:var(--term-tx);}
+
+/* 归档页顶部状态条 */
+.archive-bar{flex:0 0 36px;height:36px;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--term-bg-alt);border-bottom:1px solid var(--border-subtle);}
+.archive-back{border:0;background:transparent;color:var(--term-ink);font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;padding:4px 0;white-space:nowrap;}
+.archive-back:hover{color:var(--term-data);}
+.archive-bar-persist{font-family:var(--font-mono);font-size:10px;color:var(--term-muted);white-space:nowrap;}
+.archive-bar-tools{margin-left:auto;display:flex;align-items:center;gap:12px;}
+.archive-bar-spec{border:0;background:transparent;color:var(--term-muted);font-size:10px;font-family:var(--font-mono);padding:4px 6px;border-radius:3px;letter-spacing:.06em;}
+.archive-bar-spec:hover{color:var(--term-data);background:rgba(87,199,212,.08);}
+
+/* 归档页窄屏：表格横向滚动 / 卡片化 */
+@media (min-width:640px) and (max-width:1023px){
+  .log-table{min-width:880px;}
+  .log-table tbody tr.log-row td:nth-child(1),.log-table tbody tr.log-row td:nth-child(2){position:sticky;background:var(--bg-surface);z-index:1;}
+  .log-table tbody tr.log-row td:nth-child(1){left:0;} .log-table tbody tr.log-row td:nth-child(2){left:96px;}
+  .log-table thead th:nth-child(1){left:0;} .log-table thead th:nth-child(2){left:96px;}
+  .archive-filter .filter-line{flex-wrap:wrap;height:auto;min-height:44px;padding:6px 0;}
+}
+@media (max-width:639px){
+  .archive-filter-toggle{display:inline-flex;}
+  .stat-strip{grid-template-columns:repeat(2,minmax(0,1fr));height:112px;flex-basis:112px;}
+  .stat-cell:nth-child(3){border-left:0;border-top:1px solid var(--border-subtle);}
+  .stat-cell:nth-child(4){border-top:1px solid var(--border-subtle);}
+  .stat-mark{top:12px;}
+  .archive-filter{display:none;}
+  .archive-filter.open{display:block;}
+  .log-table thead{display:none;}
+  .log-table tbody tr.log-row{height:auto;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;padding:6px 8px;}
+  .log-table tbody td{white-space:normal;overflow:visible;}
+  .log-table .c-time{grid-column:1;grid-row:1;}
+  .log-table .c-level{grid-column:2;grid-row:1;text-align:right;padding-right:0;}
+  .log-table .c-detail{grid-column:1/-1;grid-row:2;}
+  .log-table .c-tag,.log-table .c-source,.log-table .c-target,.log-table .c-act{display:none;}
+  .row-detail>td{grid-column:1/-1;}
+  .spec-body{grid-template-columns:1fr;}
+  .archive-bar{padding:0 10px;gap:8px;}
+  .archive-bar-persist{font-size:9px;}
+}
+</style>
+</head>
+<body>
+<!-- ============ 设计稿导航条（非产品 UI） ============ -->
+<div class="viewer-bar" role="toolbar" aria-label="设计稿屏幕导航">
+  <span class="viewer-brand">SIGNAL FORGE · UI DESIGN v2</span>
+  <span class="viewer-divider"></span>
+  <span class="viewer-screen-label">SCREEN <b id="viewerCount">1</b>/9 <span id="viewerName" style="color:#6E8A8D"></span></span>
+  <span class="viewer-nav" id="viewerNav" role="tablist" aria-label="选择设计屏"></span>
+</div>
+<div class="app-stage" id="stage"></div>
+<script>
+'use strict';
+/* ============================================================
+   1. 基础工具 / 图标 / 数据
+   ============================================================ */
+const $=(sel,root=document)=>root.querySelector(sel);
+const $$=(sel,root=document)=>Array.from(root.querySelectorAll(sel));
+const ICON={
+  wave:'<path d="M2 12h4l2-6 3 12 3-6h4"/>',
+  plug:'<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3M15 2v3M8 11h1M11 11h1M14 11h1"/>',
+  layers:'<path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 16 10 5 10-5"/>',
+  bytes:'<rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="15" width="7" height="7" rx="1"/><rect x="14" y="15" width="7" height="7" rx="1"/>',
+  bolt:'<path d="M13 2 5 13h6l-1 9 8-11h-6l1-9Z"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>',
+  chevron:'<path d="m6 9 6 6 6-6"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  filter:'<path d="M3 5h18M6 12h12M10 19h4"/>',
+  log:'<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
+  download:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>'
+};
+function ic(name,cls){return '<svg viewBox="0 0 24 24" class="'+(cls||'')+'" aria-hidden="true">'+(ICON[name]||'')+'</svg>';}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+const MODES=[
+  {id:'signal',label:'信号台',icon:'wave'},
+  {id:'client',label:'客户端',icon:'plug'},
+  {id:'batch',label:'批量',icon:'layers'},
+  {id:'parser',label:'报文',icon:'bytes'},
+  {id:'eventlog',label:'日志',icon:'log'}
+];
+
+const SIGNALS=[
+  {addr:'I0.1',              name:'input-1',     proto:'S7',init:'0',cur:'1',   type:'bit',on:true,  t:'2s 前',ro:false},
+  {addr:'I0.2',              name:'input-2',     proto:'S7',init:'0',cur:'0',   type:'bit',on:false, t:'8s 前',ro:false},
+  {addr:'Q2.3',              name:'output-1',    proto:'S7',init:'1',cur:'1',   type:'bit',on:true,  t:'1s 前',ro:false},
+  {addr:'M10.0',             name:'mode-switch', proto:'S7',init:'0',cur:'0',   type:'bit',on:false, t:'12s 前',ro:false},
+  {addr:'DB200.DBX1082.0',   name:'signal-1',    proto:'S7',init:'0',cur:'0',   type:'bit',on:false, t:'31s 前',ro:false},
+  {addr:'COIL0',             name:'Modbus_线圈0',proto:'MB',init:'0',cur:'1',   type:'bit',on:true,  t:'3s 前',ro:false},
+  {addr:'DI0',               name:'di-status',   proto:'MB',init:'0',cur:'0',   type:'bit',on:false, t:'6s 前',ro:true },
+  {addr:'HR0',               name:'counter',     proto:'MB',init:'0',cur:'137', type:'reg',on:false, t:'刚刚',  ro:false,auto:'AUTO counter ×37'},
+  {addr:'IR0',               name:'sensor-word', proto:'MB',init:'0',cur:'42',  type:'reg',on:false, t:'9s 前',ro:true }
+];
+
+/* ---- 屏 8：事件日志枚举与数据模型（与既有 seq/time/text 兼容） ---- */
+const LEVELS=['INFO','ACTION','WARN','ERROR'];
+const TAGS=['DRIVER','ACTION','RULE','BATCH','PARSER','CONFIG','PROBE','SYSTEM','UNKNOWN'];
+const SOURCES=['ENGINE','DRIVER','PROBE','AUTO','BATCH','PARSER','API','UI','UNKNOWN'];
+const LEVEL_META={INFO:{glyph:'i',cn:'信息'},ACTION:{glyph:'◆',cn:'操作'},WARN:{glyph:'!',cn:'警告'},ERROR:{glyph:'✕',cn:'错误'}};
+const TAG_CN={DRIVER:'驱动',ACTION:'写入',RULE:'规则',BATCH:'批量',PARSER:'报文',CONFIG:'配置',PROBE:'探测',SYSTEM:'系统',UNKNOWN:'未知'};
+const SOURCE_CN={ENGINE:'引擎',DRIVER:'驱动层',PROBE:'客户端',AUTO:'自动机',BATCH:'批量注入',PARSER:'解析器',API:'接口',UI:'信号台',UNKNOWN:'—'};
+const ARCHIVE_TOTAL=1284;
+const ARCHIVE_STATS={session:342,today:968,errors:3,writes:216};
+const LEVEL_COUNTS={all:1284,INFO:812,ACTION:216,WARN:253,ERROR:3};
+const ARCHIVE_DAY=new Date().toISOString().slice(0,10);
+const ARCHIVE_DB={table:'events',cols:11,pk:'id',idx:5,wal:'ON · synchronous=NORMAL',retain:'5000 条 · 30 天 · 64 MB',size:'3.7 MB',ver:1,fail:0,path:'…/SignalForge/events.db'};
+/* [seq,ts,level,tag,source,来源展示,对象,详情,文本推断,原始帧] —— 全部复用前 8 屏既有文案 */
+const ARCHIVE_RAW=[
+  [1284,'22:31:07','WARN','CONFIG','UI','信号台','I0.2','I0.2 删除操作待确认',1],
+  [1283,'22:31:02','WARN','CONFIG','UI','配置舱','S7:1020','配置变更 S7 端口 102 → 1020（未应用）',1],
+  [1282,'22:30:48','ACTION','RULE','AUTO','自动机','HR0','规则 HR0 counter 递增计数/500ms tick=37',0],
+  [1281,'22:30:13','INFO','DRIVER','DRIVER','驱动层','Modbus','Modbus TCP 从站已启动 0.0.0.0:5020 unit=1',0],
+  [1280,'22:30:12','INFO','DRIVER','DRIVER','驱动层','S7','S7 Server 已启动 0.0.0.0:102',0],
+  [1279,'22:18:20','WARN','PROBE','PROBE','客户端','MB-2','4 条 Modbus 通道数据已过期',1],
+  [1278,'22:18:04','INFO','DRIVER','DRIVER','驱动层','—','切换至停止中… 等待从站释放端口',0],
+  [1277,'22:18:03','ERROR','DRIVER','DRIVER','驱动层','Modbus:5020','Modbus TCP 从站启动失败：端口 5020 已被占用',0],
+  [1276,'22:15:19','ACTION','PARSER','PARSER','解析器','—','报文回写 1/3 成功',0],
+  [1275,'22:15:14','ACTION','ACTION','UI','信号台','Q2.3','Q2.3 → 1',0],
+  [1274,'22:15:11','ACTION','ACTION','UI','信号台','I0.1','I0.1 → 0',0],
+  [1273,'22:15:02','ACTION','RULE','AUTO','自动机','HR0','AUTO 启用 HR0 counter/500ms',0],
+  [1272,'22:14:36','ACTION','ACTION','UI','信号台','Q2.3','Q2.3 → 1',0],
+  [1271,'22:14:31','ACTION','ACTION','UI','信号台','I0.1','I0.1 → 1',0],
+  [1270,'22:14:04','INFO','DRIVER','DRIVER','驱动层','Modbus','Modbus TCP 从站已启动 0.0.0.0:5020 unit=1',0],
+  [1269,'22:14:03','INFO','DRIVER','DRIVER','驱动层','S7','S7 Server 已启动 0.0.0.0:102',0],
+  [1268,'11:06:33','ACTION','PARSER','PARSER','解析器','—','报文回写 1/3 成功',0],
+  [1267,'11:05:44','INFO','PARSER','PARSER','解析器','—','解析帧 00 01 00 00 00 06 01 05 00 01 FF 00',1,'00 01 00 00 00 06 01 05 00 01 FF 00'],
+  [1266,'10:42:08','ERROR','BATCH','BATCH','批量注入','DI2','原子写入已回滚：DI2 只读区不可写入',0],
+  [1265,'10:42:07','ACTION','BATCH','BATCH','批量注入','—','原子写入开始 5 项',0],
+  [1264,'10:41:55','INFO','BATCH','BATCH','批量注入','—','批量注入校验通过：5 项待写入',0]
+];
+const ARCHIVE_EVENTS=ARCHIVE_RAW.map(r=>({id:r[0],seq:r[0],ts:r[1],level:r[2],tag:r[3],source:r[4],src:r[5],target:r[6],detail:r[7],raw:r[7],derived:!!r[8],hex:r[9]||'',session:'SF-SESSION-0722'}));
+
+const BASE={
+  screen:1,mode:'signal',theme:'light',bayTab:'service',filter:'all',
+  bayCollapsed:false,bayOpen:false,popover:null,conn:0,
+  expanded:0,mobile:false,dirty:0,stale:false,s7:'running',mb:'running',
+  s7Err:'',mbErr:'',pill:'running',clock:'22:15:19',
+  prevMode:'signal',
+  eventLog:{filters:{level:'all',tag:'all',source:'all',from:'',to:'',q:''},page:1,pageSize:25,advanced:false,expandedRow:1267,specOpen:false,searchCount:0,searchSeq:0,demo:'default',dateErr:false,mobileOpen:false}
+};
+const SCREENS=[
+  {n:1,label:'信号台 · 运行中'},
+  {n:2,label:'信号台 · 规则/删除确认',theme:'dark',bayTab:'rules',dirty:1,popover:'I0.2',clock:'22:31:07'},
+  {n:3,label:'信号台 · 异常态',mb:'error',mbErr:'端口 5020 已被占用',pill:'error',stale:true,clock:'22:18:44'},
+  {n:4,label:'客户端 · 轮询中',mode:'client',theme:'dark',clock:'23:35:16'},
+  {n:5,label:'批量 · 原子失败回滚',mode:'batch',clock:'10:42:08'},
+  {n:6,label:'报文 · 解析并回写',mode:'parser',clock:'11:06:33'},
+  {n:7,label:'移动端 ≤600px',mobile:true,clock:'09:41:20'},
+  {n:8,label:'事件日志 · 归档页',mode:'eventlog',prevMode:'signal',theme:'light',clock:'22:31:07'}
+];
+let state=Object.assign({},BASE);
+
+/* ============================================================
+   2. 外壳：顶栏 / 导轨 / 侧舱
+   ============================================================ */
+function renderTop(){
+  const pillText={running:'运行中',error:'异常',starting:'启动中…',stopping:'停止中…',stopped:'未启动'}[state.pill]||'未启动';
+  const mod=(kind,name,meta,st)=>{
+    const cls= st==='running'?'on':st==='error'?'err':st==='busy'?'busy':'na';
+    const txt={running:'运行中',error:'异常',busy:'启动中…',stopped:'已停止',na:'不可用'}[st]||'已停止';
+    return '<div class="din-mod '+cls+'">'+
+      '<span class="din-mod-name">'+name+'</span>'+
+      '<span class="din-mod-state">'+meta+' · '+txt+'</span>'+
+      '<span class="mod-led"></span></div>';
+  };
+  return '<header class="top">'+
+    '<div class="brand-lockup"><span class="brand-word">SIGNAL FORGE</span><span class="brand-cn">信号模拟器</span></div>'+
+    '<span class="top-spacer"></span>'+
+    '<div class="pill '+state.pill+'" role="status" aria-label="全局运行状态：'+pillText+'">'+
+      '<span class="pill-dot"></span><span>'+pillText+'</span>'+
+      (state.pill==='running'?'<span class="pill-sub">2/2</span>':'')+
+    '</div>'+
+    '<div class="din-mods">'+
+      mod('s7','S7 SERVER','0.0.0.0:102',state.s7)+
+      mod('mb','MODBUS TCP','0.0.0.0:5020',state.mb)+
+    '</div>'+
+    '<div class="clock numeric" aria-label="系统时间">'+state.clock+'</div>'+
+    '<button class="icon-btn top-log" data-act="goto-log" aria-label="'+(ARCHIVE_STATS.errors>0?'事件日志，本会话有错误事件':'事件日志')+'" title="事件日志 (L)">'+
+      ic('log')+(ARCHIVE_STATS.errors>0?'<i class="top-log-dot" aria-label="本会话有错误事件"></i>':'')+
+    '</button>'+
+    '<button class="icon-btn" data-act="theme" aria-label="切换明暗主题" title="切换明暗主题">'+
+      ic(state.theme==='dark'?'sun':'moon')+'</button>'+
+  '</header>';
+}
+
+function renderRail(){
+  const badge={
+    signal:'<span class="rail-badge" aria-label="9 个通道">9</span>',
+    client:'<span class="rail-badge live" aria-label="2 个活动连接">2</span>',
+    batch:'',parser:'',
+    eventlog:'<span class="rail-badge numeric" aria-label="累积 999+ 条事件">999+'+(ARCHIVE_STATS.errors>0?'<i class="err-dot" aria-label="本会话有错误事件"></i>':'')+'</span>'
+  };
+  const tabs=MODES.map((m,i)=>{
+    const sel=state.mode===m.id;
+    return '<button class="rail-tab'+(sel?' active':'')+'" id="tab-'+m.id+'" role="tab" aria-selected="'+sel+'" '+
+      'aria-controls="panel-'+m.id+'" tabindex="'+(sel?'0':'-1')+'" data-act="mode" data-v="'+m.id+'">'+
+      ic(m.icon)+'<span class="rail-label">'+m.label+'</span>'+badge[m.id]+'</button>';
+  }).join('');
+  return '<nav class="rail" role="tablist" aria-label="工作模式">'+(state.mobile?'<button class="rail-tab mobile-bay-toggle" data-act="bay-open" aria-label="打开配置侧舱">'+ic('filter')+'<span class="rail-label">配置</span></button>':'')+
+    tabs+'<span class="rail-spacer"></span><span class="rail-foot">SF / V2</span></nav>';
+}
+
+function segBtn(act,value,label,active,extra){
+  return '<button data-act="'+act+'" data-v="'+value+'" class="'+(active?'active':'')+'"'+(extra||'')+'>'+label+'</button>';
+}
+function field(label,inner,dirty){
+  return '<div class="field'+(dirty?' has-dirty':'')+'"><label>'+label+(dirty?' <span class="dirty-dot" aria-label="有未应用改动"></span>':'')+'</label>'+inner+'</div>';
+}
+function input(val,extra){return '<input class="input numeric" value="'+val+'" '+(extra||'')+'>';}
+
+function dinSlot(name,meta,status,err){
+  const cls=status==='running'?'on':status==='error'?'err':status==='busy'?'busy':'na';
+  const led={'running':'● ON','error':'● 异常','busy':'● 启动中','stopped':'○ OFF','na':'○ 不可用'}[status];
+  return '<div class="din-slot'+(status==='na'?' na':'')+'">'+
+    '<span class="screw tl"></span><span class="screw bl"></span>'+
+    '<div class="slot-head"><span class="slot-name">'+name+'</span>'+
+    '<span class="slot-led '+cls+'"><i></i>'+led+'</span></div>'+
+    '<div class="slot-meta" style="padding-left:8px;margin-top:4px">'+meta+'</div>'+
+    (err?'<div class="slot-err" role="alert">'+err+'</div>':'')+
+  '</div>';
+}
+
+function renderBayService(){
+  const s7Dirty=state.dirty>0;
+  return '<div class="bay-body">'+
+    '<div class="seg" role="tablist" aria-label="配置子面板">'+
+      segBtn('bay-tab','service','服务',state.bayTab==='service')+
+      segBtn('bay-tab','rules','规则',state.bayTab==='rules')+
+    '</div>'+
+    '<div class="bay-section">'+
+      '<h3 class="sec-title">协议模块槽</h3>'+
+      dinSlot('S7 SERVER','端口 102 · 区域 4096 · rack0/slot1',state.s7,state.s7Err)+
+      dinSlot('MODBUS TCP',state.mbErr?'端口 5020 · unit=1':'端口 5020 · unit=1',state.mb,state.mbErr)+
+      '<div class="btn-row" style="margin-top:10px">'+
+        '<button class="btn btn-primary btn-sm" data-act="toast" data-msg="模块启动序列已下发">启动全部</button>'+
+        '<button class="btn btn-danger btn-sm" data-act="toast" data-msg="停止全部需二次确认">停止全部</button>'+
+        (state.screen===3?'<button class="btn btn-secondary btn-sm" disabled style="color:var(--warning);border-color:var(--warning)">停止中…</button>':'')+
+      '</div>'+
+    '</div>'+
+    '<div class="bay-section">'+
+      '<h3 class="sec-title">S7 参数</h3>'+
+      field('端口'+(s7Dirty?' · 未应用':''),input(s7Dirty?'1020':'102'),s7Dirty)+
+      '<div class="field-row">'+
+        field('绑定 IP',input('0.0.0.0'))+
+        field('区域大小',input('4096'))+
+      '</div>'+
+      '<div class="field"><label>rack / slot</label>'+
+        '<input class="input numeric" value="0 / 1" readonly aria-readonly="true"></div>'+
+    '</div>'+
+    '<div class="bay-section">'+
+      '<h3 class="sec-title">Modbus 参数</h3>'+
+      '<div class="field-row">'+
+        field('端口',input(state.mb==='error'?'5020 (占用)':'5020'))+
+        field('Unit ID (1-247)',input('1'))+
+      '</div>'+
+      field('绑定 IP',input('0.0.0.0'))+
+    '</div>'+
+    '<div class="bay-section">'+
+      '<h3 class="sec-title">信号表</h3>'+
+      '<div class="btn-row">'+
+        '<button class="btn btn-secondary btn-sm" data-act="toast" data-msg="表格已保存，脏状态已清除">保存表格</button>'+
+        '<button class="btn btn-secondary btn-sm" data-act="toast" data-msg="导入已取消">导入</button>'+
+        '<button class="btn btn-secondary btn-sm" data-act="toast" data-msg="已导出 signals.csv">导出</button>'+
+      '</div>'+
+    '</div>'+
+    '<div class="bay-section">'+
+      '<h3 class="sec-title">脉冲参数</h3>'+
+      '<div class="field-row">'+
+        field('脉宽 ms',input('600'))+field('间隔 ms',input('50'))+
+      '</div>'+
+      field('次数',input('1'))+
+    '</div>'+
+  '</div>'+
+  '<div class="bay-sticky">'+
+    (state.dirty?'<div class="sticky-note"><i></i>有 '+state.dirty+' 项未应用</div>':'')+
+    '<button class="btn btn-primary btn-block" data-act="toast" data-msg="配置已应用，驱动重启中…">应用配置并重启</button>'+
+  '</div>';
+}
+
+function renderBayRules(){
+  return '<div class="bay-body">'+
+    '<div class="seg" role="tablist" aria-label="配置子面板">'+
+      segBtn('bay-tab','service','服务',false)+segBtn('bay-tab','rules','规则',true)+
+    '</div>'+
+    '<div class="bay-section"><h3 class="sec-title">自动变化规则</h3>'+
+      field('地址', '<select class="select"><option>HR0 · counter</option><option>Q2.3 · output-1</option><option>M10.0 · mode-switch</option></select>')+
+      field('规则','<select class="select"><option>递增计数</option><option>方波翻转</option><option>范围随机</option></select>')+
+      field('周期 ms',input('500'))+
+      '<div class="field-row">'+field('起始值',input('0'))+field('终止值',input('100'))+'</div>'+
+      '<div class="btn-row">'+
+        '<button class="btn btn-primary btn-sm" data-act="toast" data-msg="规则已启用">启用规则</button>'+
+        '<button class="btn btn-secondary btn-sm" data-act="toast" data-msg="规则已停用">停用</button>'+
+        '<button class="btn btn-danger btn-sm" data-act="toast" data-msg="全部停用需二次确认">全部停用</button>'+
+      '</div>'+
+    '</div>'+
+    '<div class="bay-section"><h3 class="sec-title">活动规则 · 2</h3>'+
+      '<div class="mini-list">'+
+        '<div class="mini-item"><span class="addr">HR0</span><span class="grow">递增计数 · 500ms</span><span class="tag tag-s7">ON</span><span class="numeric" style="color:var(--text-tertiary)">×37</span></div>'+
+        '<div class="mini-item"><span class="addr">Q2.3</span><span class="grow">方波翻转 · 1000ms</span><span class="tag tag-off">OFF</span><span class="numeric" style="color:var(--text-tertiary)">×12</span></div>'+
+      '</div>'+
+    '</div>'+
+  '</div><div class="bay-sticky">'+
+    (state.dirty?'<div class="sticky-note"><i></i>有 '+state.dirty+' 项未应用</div>':'')+
+    '<button class="btn btn-secondary btn-block" data-act="toast" data-msg="规则已写入本地配置">保存规则</button></div>';
+}
+
+function renderBayClient(){
+  return '<div class="bay-body">'+
+    '<div class="bay-section"><h3 class="sec-title">新建连接</h3>'+
+      '<div class="seg" role="tablist" aria-label="连接协议">'+
+        segBtn('proto','s7','S7',true)+segBtn('proto','mb','Modbus',false)+
+      '</div>'+
+    '</div>'+
+    '<div class="bay-section">'+
+      field('IP 地址','<input class="input numeric" value="127.0.0.1">')+
+      field('端口',input('102'))+
+      field('超时 ms',input('3000'))+
+      '<div class="field-row">'+field('Rack',input('0'))+field('Slot',input('1'))+'</div>'+
+      '<div class="btn-row">'+
+        '<button class="btn btn-primary btn-sm" data-act="toast" data-msg="连接请求已发起">连接</button>'+
+        '<button class="btn btn-danger btn-sm" data-act="toast" data-msg="全部断开需二次确认">全部断开</button>'+
+      '</div>'+
+    '</div>'+
+    '<div class="bay-section"><h3 class="sec-title">会话 · 2</h3>'+
+      '<div class="mini-list">'+
+        '<div class="mini-item"><span class="tag tag-s7">S7</span><span class="grow numeric">127.0.0.1:102</span><span class="tag tag-warn">●读中</span></div>'+
+        '<div class="mini-item"><span class="tag tag-mb">MB</span><span class="grow numeric">127.0.0.1:5020</span><span class="tag tag-on">已连接</span></div>'+
+      '</div>'+
+    '</div>'+
+  '</div>';
+}
+
+function renderBayBatch(){
+  return '<div class="bay-body">'+
+    '<div class="bay-section"><h3 class="sec-title">示例</h3>'+
+      '<div class="hex-view" style="font-size:10px;line-height:1.7">[<br>  {"addr":"I0.1","value":1},<br>  {"addr":"HR0","value":137}<br>]</div>'+
+    '</div>'+
+  '</div><div class="bay-sticky">'+
+    '<div class="btn-row" style="flex-direction:column">'+
+      '<button class="btn btn-secondary btn-block" data-act="toast" data-msg="校验通过：5 项待写入" title="地址须在当前信号表中">校验 JSON</button>'+
+      '<button class="btn btn-primary btn-block" data-act="toast" data-msg="普通写入 4/5 成功">普通写入</button>'+
+      '<button class="btn btn-danger btn-block" data-act="toast" data-msg="原子写入已回滚">原子写入</button>'+
+    '</div>'+
+  '</div>';
+}
+
+function renderBayParser(){
+  return '<div class="bay-body">'+
+    '<div class="bay-section"><h3 class="sec-title">报文生成器</h3>'+
+      field('功能码','<select class="select"><option>05 写单线圈</option><option>01 读线圈</option><option>03 读保持寄存器</option><option>06 写单寄存器</option></select>')+
+      field('起始地址',input('1'))+
+      '<div class="field-row">'+field('值',input('1'))+field('数量',input('1'))+'</div>'+
+      '<button class="btn btn-primary btn-block" data-act="toast" data-msg="报文已生成并填入 Hex 输入框">生成报文</button>'+
+    '</div>'+
+  '</div>';
+}
+
+function renderBayArchive(){
+  const db=ARCHIVE_DB;
+  const kv=[['库路径',db.path],['已持久化',ARCHIVE_TOTAL.toLocaleString()+' 条'],['今日写入',ARCHIVE_STATS.today+' 条'],['最近写入','22:31:07'],['写入失败',db.fail+' 次']];
+  const np=[['表',db.table],['字段',db.cols],['主键',db.pk],['索引',db.idx],['WAL',db.wal],['保留',db.retain],['文件大小',db.size],['user_version',db.ver],['写入失败',db.fail],['路径',db.path]];
+  return '<div class="bay-body">'+
+    '<div class="bay-section"><h3 class="sec-title">归档存储 · READ ONLY</h3>'+
+      '<dl class="parse-kv">'+kv.map(x=>'<dt>'+x[0]+'</dt><dd style="font-size:11px;word-break:break-all">'+x[1]+'</dd>').join('')+'</dl>'+
+    '</div>'+
+    '<div class="bay-section"><h3 class="sec-title">存储引擎</h3>'+
+      '<div class="nameplate">'+
+        '<span class="screw tl"></span><span class="screw bl"></span>'+
+        '<div class="np-head"><span class="np-title">STORAGE / SQLITE</span><span class="tag tag-off">WAL</span></div>'+
+        '<dl class="np-kv">'+np.map(x=>'<dt>'+x[0]+'</dt><dd>'+x[1]+'</dd>').join('')+'</dl>'+
+      '</div>'+
+    '</div>'+
+  '</div>';
+}
+
+function renderBay(){
+  const title={signal:'配置',client:'连接',batch:'注入',parser:'生成',eventlog:'归档存储'}[state.mode];
+  let body='';
+  if(state.mode==='signal') body=state.bayTab==='rules'?renderBayRules():renderBayService();
+  else if(state.mode==='client') body=renderBayClient();
+  else if(state.mode==='batch') body=renderBayBatch();
+  else if(state.mode==='parser') body=renderBayParser();
+  else body=renderBayArchive();
+  const scrim=state.mobile&&state.bayOpen?'<div class="scrim" data-act="bay-close"></div>':'';
+  return scrim+'<aside class="bay'+(state.bayCollapsed?' collapsed':'')+(state.bayOpen?' sheet-open':'')+'" aria-label="'+(state.mode==='eventlog'?'归档存储侧舱':'配置侧舱')+'">'+
+    '<div class="bay-head"><span class="bay-title">'+title+'</span>'+
+      '<button class="bay-collapse" data-act="bay-collapse" aria-label="折叠侧舱" aria-expanded="'+(!state.bayCollapsed)+'">'+ic('chevron')+'</button>'+
+    '</div>'+
+    (state.bayCollapsed?'':body)+
+  '</aside>';
+}
+/* ============================================================
+   3. 主舞台：窄条 + 四种模式内容
+   ============================================================ */
+function narrowBar(){
+  let inner='';
+  if(state.mode==='signal'){
+    const f=[['all','全部','9'],['s7','S7','5'],['mb','MB','4']];
+    inner='<span class="narrow-title">信号矩阵</span><span class="narrow-sep"></span>'+
+      '<div class="filter-seg" role="group" aria-label="协议过滤">'+f.map(x=>
+        '<button data-act="filter" data-v="'+x[0]+'" class="'+(state.filter===x[0]?'active':'')+'" aria-pressed="'+(state.filter===x[0])+'">'+x[1]+' <span class="cnt">'+x[2]+'</span></button>'
+      ).join('')+'</div>'+
+      '<span class="chan-count numeric">9 CH</span>'+
+      (state.dirty?'<span class="config-warn">配置未应用</span>':'')+
+      '<span class="narrow-spacer"></span>'+
+      '<span class="narrow-extra">'+
+        '<button class="btn btn-ghost btn-sm" data-act="mode" data-v="batch">批量读写</button>'+
+        '<button class="btn btn-ghost btn-sm" data-act="mode" data-v="parser">报文解析</button>'+
+      '</span>'+
+      '<button class="btn btn-secondary btn-sm mobile-bay-toggle" data-act="bay-open" aria-label="打开配置">配置</button>';
+  }else if(state.mode==='client'){
+    inner='<span class="narrow-title">客户端会话</span><span class="narrow-sep"></span>'+
+      '<span class="chan-count numeric">2 / 2 连接 · S7-1 轮询中</span>'+
+      '<span class="narrow-spacer"></span>'+
+      '<button class="btn btn-ghost btn-sm" data-act="mode" data-v="signal">返回信号台</button>';
+  }else if(state.mode==='batch'){
+    inner='<span class="narrow-title">批量注入</span><span class="narrow-sep"></span>'+
+      '<span class="chan-count">5 项待写入 · S7 2 / Modbus 3</span>'+
+      '<span class="narrow-spacer"></span>'+
+      '<button class="btn btn-ghost btn-sm" data-act="mode" data-v="signal">返回信号台</button>';
+  }else{
+    inner='<span class="narrow-title">报文解析</span><span class="narrow-sep"></span>'+
+      '<span class="chan-count numeric">MODBUS TCP / 12 bytes</span>'+
+      '<span class="narrow-spacer"></span>'+
+      '<button class="btn btn-ghost btn-sm" data-act="mode" data-v="signal">返回信号台</button>';
+  }
+  return '<div class="narrow-bar">'+inner+'</div>';
+}
+
+function rowAction(kind,label,iconName,disabled,extraCls,ariaLabel){
+  const dis=disabled?' disabled title="只读区不可写入"':'';
+  const al=(ariaLabel||label)+(disabled?'，只读区不可写入':'');
+  return '<button class="icon-act '+(extraCls||'')+'" data-act="toast" data-msg="'+kind+' 已执行" aria-label="'+al+'"'+dis+'>'+
+    (iconName?ic(iconName):label)+'</button>';
+}
+
+function renderSignalRow(sig){
+  const stale=state.stale&&sig.proto==='MB';
+  const ro=sig.ro;
+  const auto=sig.auto?'<span class="auto-badge" '+(state.screen===2?'style="background:var(--warning-soft);color:var(--warning)"':'')+'><span>'+sig.auto+'</span></span>':'';
+  const cur=stale
+    ? '<span class="cur-val" style="color:var(--text-tertiary)">'+sig.cur+'</span> <span class="stale">数据过期</span>'
+    : '<span class="cur-val">'+sig.cur+'</span><span class="cur-rel">'+sig.t+'</span>';
+  const pop=state.popover===sig.addr?
+    '<div class="popover" role="dialog" aria-modal="true" aria-label="删除确认">'+
+      '<div class="pop-title">删除 '+sig.addr+'？</div>'+
+      '<div class="pop-desc">删除后 AUTO 规则与批量映射同时失效 · 不可撤销</div>'+
+      '<div class="pop-actions">'+
+        '<button class="btn btn-ghost btn-sm" data-act="pop-cancel">取消</button>'+
+        '<button class="btn btn-danger btn-sm" data-act="pop-confirm">确认删除</button>'+
+      '</div>'+
+    '</div>':'';
+  return '<tr class="'+(state.popover===sig.addr?'pop-anchor':(sig.addr==='I0.1'||sig.addr==='HR0'?'updated':''))+'">'+
+    '<td class="cell-led"><div class="led-wrap"><span class="wire"></span>'+
+      '<span class="led '+(sig.type==='reg'?'reg ':'')+(sig.on?'on':'')+'" role="img" aria-label="'+(sig.on?'ON':'OFF')+' · '+(sig.type==='reg'?'寄存器方形':'位圆形')+'">'+
+        '<span class="led-core"></span></span>'+
+      '<span class="led-text">'+(sig.on?'ON':'OFF')+'</span></div></td>'+
+    '<td class="cell-proto"><span class="tag '+(sig.proto==='S7'?'tag-s7':'tag-mb')+'">'+sig.proto+'</span></td>'+
+    '<td class="cell-addr"><span class="addr">'+sig.addr+'</span>'+auto+'</td>'+
+    '<td class="cell-name name-cell">'+sig.name+(ro?'<span class="readonly-note">只读</span>':'')+'</td>'+
+    '<td class="cell-init"><span class="init-cell numeric">'+sig.init+'</span></td>'+
+    '<td class="cell-cur">'+cur+'</td>'+
+    '<td class="cell-act"><div class="row-actions">'+
+      rowAction('脉冲','脉冲 ⚡','bolt',ro)+
+      rowAction('置1','1','',ro,'','置 1')+
+      (ro?'<span class="icon-act" style="opacity:.3;cursor:not-allowed" title="只读区不可写入">0</span>':rowAction('置0','0','',false,'','置 0'))+
+      (ro?'<span class="icon-act" style="opacity:.3;cursor:not-allowed" title="只读区不可写入">A</span>':rowAction('AUTO','A','',false,sig.auto?'active':'','切换 AUTO'))+
+      '<button class="icon-act del" data-act="pop-del" data-addr="'+sig.addr+'" aria-label="删除 '+sig.addr+'">'+ic('trash')+'</button>'+
+      pop+
+    '</div></td>'+
+  '</tr>';
+}
+
+function renderSignalMain(){
+  const rows=SIGNALS.filter(s=>state.filter==='all'||s.proto.toLowerCase()===state.filter);
+  const table=rows.length?'<div class="sig-wrap"><table class="sig-table" role="grid" aria-label="信号矩阵">'+
+    '<colgroup><col class="c-led"><col class="c-proto"><col class="c-addr"><col class="c-name"><col class="c-init"><col class="c-cur"><col class="c-act"></colgroup>'+
+    '<thead><tr><th scope="col">LED</th><th scope="col">协议</th><th scope="col">地址</th><th scope="col">名称</th><th scope="col">初值</th><th scope="col" class="numrap">当前</th><th scope="col">操作</th></tr></thead>'+
+    '<tbody>'+rows.map(renderSignalRow).join('')+'</tbody></table></div>'
+    :'<div class="empty-state"><div class="big-led"></div><p>没有匹配的信号</p><button class="btn btn-primary" data-act="filter" data-v="all">显示全部通道</button></div>';
+  return narrowBar()+'<div class="main-scroll" id="panel-signal" role="tabpanel" aria-label="信号台">'+
+    table+
+    '<div class="add-row">'+
+      '<input class="input numeric" value="I0.3" aria-label="新通道地址">'+
+      '<input class="input" value="starter-cmd" aria-label="新通道名称">'+
+      '<input class="input numeric" value="0" aria-label="新通道初值">'+
+      '<button class="btn btn-primary" data-act="toast" data-msg="通道 I0.3 已添加">'+ic('plus')+'添加通道</button>'+
+    '</div>'+
+  '</div>';
+}
+
+function renderClientMain(){
+  const tabs=[
+    {n:'S7-1',p:'S7',addr:'127.0.0.1:102',sid:'SID 0',st:'已连接 ●读中',cls:'poll'},
+    {n:'MB-2',p:'MB',addr:'127.0.0.1:5020',sid:'SID 1',st:'已连接',cls:'ok'}
+  ];
+  const active=tabs[state.conn];
+  const tabHtml=tabs.map((t,i)=>'<button class="conn-tab '+t.cls+(state.conn===i?' active':'')+'" data-act="conn" data-i="'+i+'" aria-pressed="'+(state.conn===i)+'">'+
+    '<span class="conn-dot"></span><span class="conn-main"><span class="conn-name">'+t.n+' · '+t.p+'</span><br>'+
+    '<span class="conn-addr">'+t.addr+' · '+t.sid+'</span></span><span class="conn-state">'+t.st+'</span></button>').join('');
+  const pkts=[
+    ['23:35:10','TX','OK','00 01 00 00 00 06 01 03 00 0A 00 01','tx'],
+    ['23:35:10','RX','OK','00 01 00 00 00 05 01 03 02 00 00','rx'],
+    ['23:35:15','DATA','OK','M10.0 = 0 · bool · 最近 1s','data'],
+    ['23:35:16','TX','OK','00 01 00 00 00 06 01 05 00 0A FF 00','tx']
+  ];
+  const pktHtml=pkts.map((p,i)=>{
+    const detail=state.expanded===i?'<tr><td colspan="4" class="pkt-detail"><em>MBAP</em> <b>00 01</b> 事务 / <b>00 00</b> 协议 / <b>00 06</b> 长度 · '+
+      '<em>PDU</em> <b>01</b> 单元 / <b>03</b> 读保持 · <em>数据</em> <b>00 0A</b> 地址 / <b>00 01</b> 数量</td></tr>':'';
+    return '<tr data-act="pkt" data-i="'+i+'" aria-expanded="'+(state.expanded===i)+'">'+
+      '<td class="time">'+p[0]+'</td><td class="dir-'+p[4]+'">'+p[1]+'</td>'+
+      '<td style="color:var(--success)">'+p[2]+'</td><td class="data">'+p[3]+'</td></tr>'+detail;
+  }).join('');
+  return narrowBar()+'<div class="main-scroll" id="panel-client" role="tabpanel" aria-label="客户端">'+
+    '<div class="conn-tabs" role="tablist" aria-label="活动连接">'+tabHtml+'</div>'+
+    '<div class="summary-strip"><span>会话 <b>'+active.n+'</b></span><span>协议 <b>'+active.p+'</b></span>'+
+      '<span>端点 <b>'+active.addr+'</b></span><span>轮询 <b>'+(state.conn===0?'500ms':'未启动')+'</b></span></div>'+
+    '<div class="panel-grid">'+
+      '<section class="panel"><h3 class="panel-title">读写区</h3>'+
+        '<div class="read-row">'+
+          '<div class="field"><label>地址</label><input class="input numeric" value="M10.0"></div>'+
+          '<div class="field"><label>写入值</label><input class="input numeric" value="1"></div>'+
+          '<div class="field"><label>读取数量</label><input class="input numeric" value="1"></div>'+
+          '<div class="field"><label>间隔 ms</label><input class="input numeric" value="500"></div>'+
+        '</div>'+
+        '<div class="read-actions">'+
+          '<button class="btn btn-toggle '+(state.conn===0?'active':'')+'" data-act="toast" data-msg="'+(state.conn===0?'停止读已下发':'开始轮询')+'">'+(state.conn===0?'停止读':'持续读')+'</button>'+
+          '<button class="btn btn-secondary" data-act="toast" data-msg="单次读取完成">读一次</button>'+
+          '<button class="btn btn-primary" data-act="toast" data-msg="写入 M10.0 = 1">写入</button>'+
+        '</div>'+
+      '</section>'+
+      '<section class="panel"><h3 class="panel-title">结果</h3>'+
+        '<div class="result-box" role="status">'+
+          '<div class="result-line"><span class="tag tag-s7">'+active.n+'</span><span class="time numeric" style="color:var(--text-tertiary)">23:35:16</span>'+
+            '<span class="val">M10.0 = 0</span><span class="hex">· 00 01 00 00 00 0E ...</span></div>'+
+        '</div>'+
+        '<div class="sticky-note" style="margin-top:10px;margin-bottom:0"><i></i>写入真实 PLC · 不可撤销</div>'+
+      '</section>'+
+    '</div>'+
+    '<section class="panel" style="margin-top:16px"><h3 class="panel-title">收发记录 · 最近 50 条</h3>'+
+      '<table class="pkt-table"><thead><tr><th>时间</th><th>方向</th><th>结果</th><th>数据</th></tr></thead><tbody>'+pktHtml+'</tbody></table>'+
+    '</section>'+
+  '</div>';
+}
+
+function renderBatchMain(){
+  const items=[
+    '<span class="k">"addr"</span>:<span class="s">"I0.1"</span>, <span class="k">"value"</span>:<span class="n">1</span>',
+    '<span class="k">"addr"</span>:<span class="s">"Q2.3"</span>, <span class="k">"value"</span>:<span class="n">1</span>',
+    '<span class="k">"addr"</span>:<span class="s">"HR0"</span>, <span class="k">"value"</span>:<span class="n">137</span>',
+    '<span class="k">"addr"</span>:<span class="s">"DI2"</span>, <span class="k">"value"</span>:<span class="n">1</span>',
+    '<span class="k">"addr"</span>:<span class="s">"HR9"</span>, <span class="k">"value"</span>:<span class="n">42</span>'
+  ].map(x=>'  { '+x+' }').join(',\n');
+  return narrowBar()+'<div class="main-scroll" id="panel-batch" role="tabpanel" aria-label="批量注入">'+
+    '<div class="split">'+
+      '<section class="panel"><h3 class="panel-title">JSON 输入</h3>'+
+        '<div class="code-input" role="textbox" tabindex="0" aria-label="批量写入 JSON 输入">[\n'+items+'\n]</div>'+
+        '<div class="validation"><span class="dot"></span>校验通过 · 5 项待写入 · S7 2 / Modbus 3</div>'+
+      '</section>'+
+      '<section class="panel"><h3 class="panel-title">结果</h3>'+
+        '<div class="alert-box" role="alert"><div class="a-title">原子写入已回滚</div>'+
+          'DI2 为只读区不可写入 · 5 项全部未生效</div>'+
+        '<div class="detail-list">'+
+          '<div class="detail-row fail"><span class="mark">✗</span><span>DI2: 只读区不可写入</span></div>'+
+          '<div class="detail-row muted"><span class="mark">·</span><span>已回滚 I0.1 / Q2.3 / HR0 / HR9</span></div>'+
+          '<div class="detail-row muted"><span class="mark">·</span><span>普通写入 4/5 成功 · 失败 1（DI2）</span></div>'+
+        '</div>'+
+      '</section>'+
+    '</div>'+
+  '</div>';
+}
+
+function renderParserMain(){
+  const hex='<span class="h-mbap">00 01</span> <span class="h-mbap">00 00</span> <span class="h-mbap">00 06</span> '+
+    '<span class="h-mbap">01</span> <span class="h-fc">05</span> <span class="h-addr">00 01</span> <span class="h-data">FF 00</span>';
+  return narrowBar()+'<div class="main-scroll" id="panel-parser" role="tabpanel" aria-label="报文解析">'+
+    '<div class="split">'+
+      '<section class="panel"><h3 class="panel-title">Hex 输入</h3>'+
+        '<div class="hex-view" role="textbox" tabindex="0" aria-label="十六进制报文输入">'+hex+'</div>'+
+        '<div class="btn-row" style="margin-top:12px">'+
+          '<button class="btn btn-secondary" data-act="toast" data-msg="解析完成">解析报文</button>'+
+          '<button class="btn btn-primary" data-act="toast" data-msg="解析并回写 1/3 成功">解析并回写</button>'+
+          '<button class="btn btn-ghost" data-act="toast" data-msg="已载入示例帧">示例帧</button>'+
+        '</div>'+
+      '</section>'+
+      '<section class="panel"><h3 class="panel-title">解析结果</h3>'+
+        '<div class="parse-head">MODBUS TCP · 写单线圈 · 写操作</div>'+
+        '<dl class="parse-kv"><dt>协议</dt><dd>MODBUS TCP</dd><dt>功能</dt><dd>05 写单线圈</dd>'+
+          '<dt>操作</dt><dd>写操作</dd><dt>地址</dt><dd>COIL1</dd><dt>数量</dt><dd>1</dd><dt>写值</dt><dd>1</dd></dl>'+
+        '<div class="write-summary">回写明细 <b style="color:var(--warning)">回写 1/3 成功 · 跳过 2</b></div>'+
+        '<div class="detail-list">'+
+          '<div class="detail-row ok"><span class="mark">✓</span><span>COIL1 = 1</span></div>'+
+          '<div class="detail-row fail"><span class="mark">✗</span><span>DI2: 只读区不可写入</span></div>'+
+          '<div class="detail-row fail"><span class="mark">✗</span><span>HR9: 地址不在当前信号表中</span></div>'+
+        '</div>'+
+      '</section>'+
+    '</div>'+
+  '</div>';
+}
+
+/* ============================================================
+   3b. 事件日志 / EVENT ARCHIVE 主区
+   ============================================================ */
+function archiveFilterEvents(){
+  const f=state.eventLog.filters, q=f.q.trim().toLowerCase();
+  return ARCHIVE_EVENTS.filter(e=>{
+    if(f.level!=='all'&&e.level!==f.level)return false;
+    if(f.tag!=='all'&&e.tag!==f.tag)return false;
+    if(f.source!=='all'&&e.source!==f.source)return false;
+    if(!state.eventLog.dateErr){
+      if(f.from&&ARCHIVE_DAY<f.from)return false;
+      if(f.to&&ARCHIVE_DAY>f.to)return false;
+    }
+    if(q&&e.raw.toLowerCase().indexOf(q)<0&&e.detail.toLowerCase().indexOf(q)<0)return false;
+    return true;
+  });
+}
+function archiveHit(text,q){
+  const s=String(text);
+  if(!q)return esc(s);
+  const i=s.toLowerCase().indexOf(q.toLowerCase());
+  if(i<0)return esc(s);
+  return esc(s.slice(0,i))+'<span class="search-hit">'+esc(s.slice(i,i+q.length))+'</span>'+esc(s.slice(i+q.length));
+}
+function archiveChips(){
+  const f=state.eventLog.filters,out=[];
+  if(f.level!=='all')out.push({k:'level',label:'级别: '+f.level});
+  if(f.tag!=='all')out.push({k:'tag',label:'分类: '+TAG_CN[f.tag]});
+  if(f.source!=='all')out.push({k:'source',label:'来源: '+SOURCE_CN[f.source]});
+  if(f.from)out.push({k:'from',label:'起: '+f.from});
+  if(f.to)out.push({k:'to',label:'止: '+f.to});
+  if(f.q.trim())out.push({k:'q',label:'搜索: '+f.q.trim()});
+  return out;
+}
+function renderStatStrip(){
+  const s=ARCHIVE_STATS;
+  const cell=(label,val,unit,cls)=>'<div class="stat-cell '+(cls||'')+'"><span class="stat-mark"></span>'+
+    '<dt class="stat-label">'+label+'</dt><dd class="stat-value numeric">'+val+'<span class="stat-unit">'+unit+'</span></dd></div>';
+  return '<dl class="stat-strip" role="group" aria-label="归档统计，全量口径">'+
+    cell('会话事件 / SESSION',s.session,'条','muted')+
+    cell('今日总数 / TODAY',s.today,'条','muted')+
+    cell('错误 / ERRORS',s.errors,'条','danger')+
+    cell('写入操作 / WRITES',s.writes,'次')+
+  '</dl>';
+}
+function renderArchiveFilter(){
+  const el=state.eventLog,f=el.filters;
+  const seg=[['all','全部'],['INFO','INFO'],['ACTION','ACTION'],['WARN','WARN'],['ERROR','ERROR']].map(x=>
+    '<button data-act="arch-level" data-v="'+x[0]+'" class="'+(f.level===x[0]?'active':'')+'" aria-pressed="'+(f.level===x[0])+'">'+x[1]+' <span class="cnt">'+LEVEL_COUNTS[x[0]].toLocaleString()+'</span></button>').join('');
+  const tagOpts=['all'].concat(TAGS).map(t=>'<option value="'+t+'"'+(f.tag===t?' selected':'')+'>'+(t==='all'?'全部分类':TAG_CN[t])+'</option>').join('');
+  const srcOpts=['all'].concat(SOURCES).map(t=>'<option value="'+t+'"'+(f.source===t?' selected':'')+'>'+(t==='all'?'全部来源':SOURCE_CN[t])+'</option>').join('');
+  const chips=archiveChips();
+  const chipHtml=chips.map(c=>'<span class="filter-chip">'+esc(c.label)+'<button class="chip-x" data-act="arch-chip-del" data-k="'+c.k+'" aria-label="移除 '+esc(c.label)+'">×</button></span>').join('')+
+    (chips.length?'<button class="chip-clear" data-act="arch-clear">清除全部</button>':'');
+  const has=archiveFilterEvents().length>0;
+  const demoOpts=[['default','演示：默认'],['active','演示：活跃筛选'],['empty','演示：空态']].map(x=>
+    '<option value="'+x[0]+'"'+(el.demo===x[0]?' selected':'')+'>'+x[1]+'</option>').join('');
+  return '<div class="archive-filter'+(el.advanced?' advanced':'')+(el.mobileOpen?' open':'')+'">'+
+    '<div class="filter-line">'+
+      '<div class="filter-seg" role="group" aria-label="级别筛选">'+seg+'</div>'+
+      '<select class="select filter-tag-select" data-act="arch-tag" aria-label="分类筛选">'+tagOpts+'</select>'+
+      '<select class="select filter-source-select" data-act="arch-source" aria-label="来源筛选">'+srcOpts+'</select>'+
+      '<input class="input" type="date" data-act="arch-from" value="'+f.from+'" aria-label="起始日期" aria-invalid="'+el.dateErr+'">'+
+      '<span class="filter-to">至</span>'+
+      '<input class="input'+(el.dateErr?' date-err':'')+'" type="date" data-act="arch-to" value="'+f.to+'" aria-label="截止日期" aria-invalid="'+el.dateErr+'">'+
+      '<input class="input filter-search" type="search" data-act="arch-q" value="'+esc(f.q)+'" placeholder="搜索 raw_text / 详情…" aria-label="搜索事件">'+
+      '<span class="chan-count" role="status" aria-live="polite">'+archiveFilterEvents().length+' 命中</span>'+
+      '<span class="narrow-spacer"></span>'+
+      '<button class="btn btn-secondary btn-sm" data-act="arch-export"'+(has?'':' disabled')+' aria-label="导出当前筛选全集为 CSV">'+ic('download')+'导出 CSV</button>'+
+      '<button class="btn btn-ghost btn-sm" data-act="arch-advanced" aria-expanded="'+el.advanced+'">高级筛选 '+(el.advanced?'▴':'▾')+'</button>'+
+      '<select class="select" data-act="arch-demo" style="width:104px;height:26px;font-size:11px" aria-label="演示态切换">'+demoOpts+'</select>'+
+    '</div>'+
+    (chips.length?'<div class="chip-bar" role="group" aria-label="活跃筛选条件">'+chipHtml+'</div>':'')+
+    (el.dateErr?'<div class="chip-bar" role="alert"><span class="tag tag-err" style="height:auto;padding:3px 6px">日期范围无效：起始日期不能晚于截止日期 · 查询未发送</span></div>':'')+
+  '</div>';
+}
+function archiveRow(e,f){
+  const el=state.eventLog,m=LEVEL_META[e.level]||LEVEL_META.INFO;
+  const sel=el.expandedRow===e.id;
+  const cls='log-row'+(e.level==='ERROR'?' err':'')+(sel?' sel':'')+(e.id===ARCHIVE_TOTAL?' fresh':'');
+  const lvl='<span class="lvl lvl-'+e.level.toLowerCase()+'" title="'+m.cn+' / '+e.level+'"><span class="lvl-glyph">'+m.glyph+'</span>'+e.level+'</span>';
+  let catCls='tag cat-tag';
+  if(e.tag==='DRIVER')catCls=e.target.indexOf('S7')>=0?'tag tag-s7':(e.target.indexOf('Modbus')>=0?'tag tag-mb':'tag cat-tag');
+  const detail=e.hex?archiveHit('解析帧',f.q)+' <span class="hex-inline">'+esc(e.hex)+'</span>':archiveHit(e.detail,f.q);
+  const infer=e.derived?' <span class="tag tag-off">推断</span>':'';
+  return '<tr class="'+cls+'" tabindex="0" data-act="arch-row" data-id="'+e.id+'" aria-expanded="'+sel+'" aria-label="'+esc(e.ts)+' '+e.level+' '+esc(e.detail)+'，回车展开详情">'+
+    '<td class="c-time">'+e.ts+'</td>'+
+    '<td class="c-level">'+lvl+'</td>'+
+    '<td class="c-tag"><span class="'+catCls+'">'+TAG_CN[e.tag]+'</span></td>'+
+    '<td class="c-source">'+esc(e.src)+'</td>'+
+    '<td class="c-target">'+esc(e.target)+'</td>'+
+    '<td class="c-detail">'+detail+infer+'</td>'+
+    '<td class="c-act"><div class="row-actions"><button class="icon-act" data-act="arch-copy" aria-label="复制原始帧" title="复制原始帧">'+ic('bytes')+'</button></div></td>'+
+  '</tr>';
+}
+function archiveDetailRow(e){
+  const kv=[
+    ['id',e.id],['seq (UNIQUE)',e.seq],['ts (UTC)',e.ts+'Z'],['level',e.level],['tag',e.tag],
+    ['source',e.source],['target',e.target],['session_id',e.session],['derived_mask',e.derived?'0x03 · TAG|SOURCE':'0x00']
+  ];
+  const frame=e.hex
+    ?'<div class="frame-block"><em>MBAP</em> <b>00 01</b> 事务 / <b>00 00</b> 协议 / <b>00 06</b> 长度 · <em>PDU</em> <b>01</b> 单元 / <b>05</b> 写单线圈 · <em>数据</em> <span class="hex">'+e.hex+'</span></div>'
+    :'<div class="frame-block"><em>raw_text</em> <span class="hex">'+esc(e.raw)+'</span></div>';
+  return '<tr class="row-detail"><td colspan="7">'+
+    '<dl class="kv-grid">'+kv.map(x=>'<dt>'+x[0]+'</dt><dd>'+esc(String(x[1]))+'</dd>').join('')+'</dl>'+
+    frame+
+    '<button class="btn btn-ghost btn-sm detail-copy" data-act="arch-copy">复制原始帧</button>'+
+  '</td></tr>';
+}
+function renderArchiveTable(events,f){
+  if(!events.length){
+    const hasFilter=archiveChips().length>0;
+    return '<div class="empty-state archive-empty"><div class="big-led"></div>'+
+      '<p>'+(hasFilter?'没有匹配的事件':'暂无事件记录')+'</p>'+
+      '<button class="btn btn-secondary" data-act="'+(hasFilter?'arch-clear':'mode')+'" data-v="signal">'+(hasFilter?'清除全部筛选':'返回工作台')+'</button></div>';
+  }
+  const body=events.map(e=>archiveRow(e,f)+(state.eventLog.expandedRow===e.id?archiveDetailRow(e):'')).join('');
+  return '<table class="log-table">'+
+    '<caption class="sr-only">事件归档，时间倒序，共 '+events.length+' 条</caption>'+
+    '<colgroup><col class="c-time"><col class="c-level"><col class="c-tag"><col class="c-source"><col class="c-target"><col class="c-detail"><col class="c-act"></colgroup>'+
+    '<thead><tr><th scope="col">时间</th><th scope="col">级别</th><th scope="col">分类</th><th scope="col">来源</th><th scope="col">操作对象</th><th scope="col">详情</th><th scope="col">操作</th></tr></thead>'+
+    '<tbody>'+body+'</tbody></table>';
+}
+function archivePageNums(page,total){
+  if(total<=5)return Array.from({length:total},(_,i)=>i+1);
+  if(page<=3)return [1,2,3,'…',total];
+  if(page>=total-2)return [1,'…',total-2,total-1,total];
+  return [1,'…',page-1,page,page+1,'…',total];
+}
+function renderArchivePager(page,pages,total){
+  const size=state.eventLog.pageSize;
+  const start=(page-1)*size+1,end=Math.min(page*size,total);
+  const nums=archivePageNums(page,pages).map(n=>n==='…'?'<span class="pg-gap">…</span>':
+    '<button class="pg-btn'+(n===page?' pg-current':'')+'" data-act="arch-page" data-v="'+n+'"'+(n===page?' aria-current="page"':'')+'>'+n+'</button>').join('');
+  return '<div class="archive-pager">'+
+    '<span class="pg-info" role="status">第 '+start+'–'+end+' 条 / 共 '+total.toLocaleString()+' 条</span>'+
+    '<div class="pg-nav">'+
+      '<button class="pg-btn" data-act="arch-page" data-v="prev"'+(page<=1?' disabled':'')+' aria-label="上一页">‹</button>'+
+      nums+
+      '<button class="pg-btn" data-act="arch-page" data-v="next"'+(page>=pages?' disabled':'')+' aria-label="下一页">›</button>'+
+    '</div>'+
+    '<select class="select" data-act="arch-size" aria-label="每页条数">'+[25,50,100].map(s=>'<option value="'+s+'"'+(size===s?' selected':'')+'>'+s+' 条</option>').join('')+'</select>'+
+  '</div>';
+}
+function renderSpecPanel(){
+  const blocks=[
+    {t:'建表 DDL · 11 列',c:'CREATE TABLE <b>events</b> (\n  id           INTEGER PRIMARY KEY,\n  seq          INTEGER UNIQUE NOT NULL,\n  ts           TEXT NOT NULL,\n  level        TEXT NOT NULL,\n  tag          TEXT NOT NULL,\n  source       TEXT NOT NULL,\n  target       TEXT,\n  detail       TEXT,\n  raw_text     TEXT NOT NULL,\n  derived_mask INTEGER NOT NULL DEFAULT 0,\n  session_id   TEXT NOT NULL\n);'},
+    {t:'PRAGMA · 5 个索引',c:'PRAGMA journal_mode = WAL;\nPRAGMA synchronous  = NORMAL;\nPRAGMA busy_timeout = 2000;\nidx_events_ts_seq           (ts DESC, seq DESC)\nidx_events_level_seq        (level, seq DESC)\nidx_events_source_seq       (source, seq DESC)\nidx_events_session_seq      (session_id, seq DESC)\nidx_events_level_source_ts  (level, source, ts DESC)'},
+    {t:'写入',c:'INSERT INTO events (seq,ts,level,tag,source,\n  target,detail,raw_text,derived_mask,session_id)\nVALUES (?,?,?,?,?,?,?,?,?,?);'},
+    {t:'查询',c:'SELECT * FROM events WHERE ... ORDER BY seq DESC\nLIMIT ? OFFSET ?;\nSELECT * FROM events WHERE seq > ? ORDER BY seq ASC LIMIT 200;'},
+    {t:'保留策略',c:'5000 条 / 30 天 / 64 MB\nPRAGMA wal_checkpoint(TRUNCATE);'},
+    {t:'文件位置与版本',c:'%APPDATA%/SignalForge/events.db\n~/Library/Application Support/SignalForge/events.db\n$XDG_DATA_HOME/signalforge/events.db\nSIGNALFORGE_EVENT_DB=<b>:memory:</b>\nPRAGMA user_version = <b>1</b>;'},
+    {t:'启动回填',c:'SELECT MAX(seq) FROM events;\nSELECT * FROM events ORDER BY seq DESC LIMIT 200;'},
+    {t:'预留接口',c:'GET /api/events?level=&tag=&source=&from=&to=&q=&page=&page_size=\nGET /api/events/stats\nGET /api/events/export.csv?...'}
+  ];
+  return '<div class="spec-panel" role="region" aria-label="SQLite 存储规格">'+
+    '<div class="spec-head"><span class="spec-title">STORAGE SPEC / SQLITE</span>'+
+      '<button class="icon-act" style="margin-left:auto" data-act="spec-toggle" aria-label="关闭存储规格">✕</button></div>'+
+    '<div class="spec-body">'+blocks.map(b=>'<section class="spec-block"><h4>'+b.t+'</h4><div class="spec-code">'+b.c+'</div></section>').join('')+'</div>'+
+  '</div>';
+}
+function renderArchiveMain(){
+  const el=state.eventLog;
+  const events=archiveFilterEvents(),size=el.pageSize;
+  /* 无筛选时按库内全量口径（1284 / 25 = 52 页）；筛选后按命中口径 */
+  const total=archiveChips().length?events.length:ARCHIVE_TOTAL;
+  const pages=Math.max(1,Math.ceil(total/size));
+  const page=Math.max(1,Math.min(el.page,pages));
+  return '<div class="archive-page" id="panel-eventlog" role="tabpanel" aria-labelledby="tab-eventlog">'+
+    '<div class="archive-bar">'+
+      '<button class="archive-back" data-act="arch-back" aria-label="返回上一工作模式">‹ 返回</button>'+
+      '<span class="archive-bar-persist">SQLite · 已持久化 '+ARCHIVE_TOTAL.toLocaleString()+' 条</span>'+
+      '<span class="archive-bar-tools">'+
+        '<button class="archive-bar-spec" data-act="spec-toggle" aria-expanded="'+el.specOpen+'">查看存储规格</button>'+
+      '</span>'+
+    '</div>'+
+    renderStatStrip()+
+    '<button class="btn btn-ghost btn-sm archive-filter-toggle" data-act="arch-mobile-filter" aria-expanded="'+el.mobileOpen+'">'+(el.mobileOpen?'收起筛选 ▲':'展开筛选 ▼')+'</button>'+
+    renderArchiveFilter()+
+    '<div class="archive-table-wrap">'+renderArchiveTable(events,el.filters)+'</div>'+
+    renderArchivePager(page,pages,total)+
+    (el.specOpen?renderSpecPanel():'')+
+  '</div>';
+}
+
+function renderMain(){
+  let body='';
+  if(state.mode==='signal')body=renderSignalMain();
+  else if(state.mode==='client')body=renderClientMain();
+  else if(state.mode==='batch')body=renderBatchMain();
+  else if(state.mode==='parser')body=renderParserMain();
+  else body=renderArchiveMain();
+  return '<main class="main">'+body+'</main>';
+}
+
+/* ============================================================
+   5. 渲染入口 / 设计稿导航
+   ============================================================ */
+function renderViewer(){
+  $('#viewerCount').textContent=state.screen;
+  $('#viewerName').textContent='· '+SCREENS[state.screen-1].label;
+  $('#viewerNav').innerHTML=
+    '<button class="v-arrow" data-act="nav-prev" aria-label="上一屏">‹</button>'+
+    SCREENS.map(s=>'<button class="v-tab'+(s.n===state.screen?' active':'')+'" data-act="screen" data-n="'+s.n+'" '+
+      'role="tab" aria-selected="'+(s.n===state.screen)+'" title="'+s.label+'">'+String(s.n).padStart(2,'0')+'</button>').join('')+
+    '<button class="v-arrow" data-act="nav-next" aria-label="下一屏">›</button>';
+}
+
+function render(){
+  document.documentElement.dataset.theme=state.theme;
+  const shell='<div class="app-shell'+(state.mobile?' viewport-mobile':'')+'" id="appShell">'+
+    renderTop()+renderRail()+renderBay()+renderMain()+'</div>';
+  const stage=$('#stage');
+  stage.className='app-stage'+(state.mobile?' phone-stage':'');
+  stage.innerHTML=(state.mobile?'<div class="phone-frame"><div class="phone-notch"></div>'+shell+'</div>':shell)+
+    '<div class="toast" id="toast" role="status" aria-live="polite"></div>';
+  renderViewer();
+}
+
+function setScreen(n){
+  const p=SCREENS[n-1]||SCREENS[0];
+  const keep=state&&state.eventLog?state.eventLog:BASE.eventLog;
+  const prev=state&&state.mode&&state.mode!=='eventlog'?state.mode:(p.prevMode||BASE.prevMode);
+  state=Object.assign({},BASE,p,{screen:n,eventLog:keep,prevMode:prev});
+  render();
+  try{history.replaceState(null,'','#screen='+state.screen);}catch(err){}
+}
+function gotoLog(){
+  if(state.mode!=='eventlog'){
+    state.prevMode=state.mode;
+    if(ARCHIVE_STATS.errors>0){
+      const f=state.eventLog.filters;
+      f.level='ERROR'; f.tag='all'; f.source='all'; f.q=''; f.from=''; f.to='';
+      state.eventLog.page=1;
+    }
+  }
+  state.mode='eventlog'; state.popover=null; state.bayOpen=false; render();
+  const tab=$('#tab-eventlog'); if(tab)tab.focus();
+}
+function stamp(){
+  const d=new Date(),p=x=>String(x).padStart(2,'0');
+  return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
+}
+
+let toastTimer=null;
+function flash(msg){
+  const t=$('#toast'); if(!t)return;
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),1800);
+}
+function focusConfirm(){const b=$('[data-act="pop-confirm"]');if(b)b.focus();}
+
+/* ============================================================
+   6. 交互事件（事件委托）
+   ============================================================ */
+document.addEventListener('click',function(e){
+  const t=e.target.closest('[data-act]');
+  if(!t)return;
+  const a=t.dataset.act;
+  switch(a){
+    case 'screen': setScreen(+t.dataset.n); return;
+    case 'nav-prev': setScreen(state.screen===1?SCREENS.length:state.screen-1); return;
+    case 'nav-next': setScreen(state.screen===SCREENS.length?1:state.screen+1); return;
+    case 'theme':
+      state.theme=state.theme==='dark'?'light':'dark';
+      try{localStorage.setItem('sf-theme',state.theme);}catch(err){}
+      render(); return;
+    case 'goto-log': gotoLog(); return;
+    case 'mode': {
+      const v=t.dataset.v;
+      if(v==='eventlog'&&state.mode!=='eventlog')state.prevMode=state.mode;
+      state.mode=v; state.popover=null; state.bayOpen=false; render(); return;
+    }
+    case 'arch-back': {
+      state.mode=state.prevMode||'signal';
+      render();
+      const tab=$('#tab-'+state.mode);
+      if(tab)tab.focus();
+      return;
+    }
+    case 'spec-toggle': state.eventLog.specOpen=!state.eventLog.specOpen; render(); return;
+    case 'arch-level': state.eventLog.filters.level=t.dataset.v; state.eventLog.page=1; render(); return;
+    case 'arch-chip-del': {
+      const k=t.dataset.k,f=state.eventLog.filters;
+      if(k==='level')f.level='all';
+      else if(k==='tag')f.tag='all';
+      else if(k==='source')f.source='all';
+      else if(k==='from'||k==='to')f[k]='';
+      else if(k==='q')f.q='';
+      state.eventLog.page=1; state.eventLog.dateErr=false; render(); return;
+    }
+    case 'arch-clear':
+      state.eventLog.filters={level:'all',tag:'all',source:'all',from:'',to:'',q:''};
+      state.eventLog.page=1; state.eventLog.dateErr=false; render(); return;
+    case 'arch-row':
+      state.eventLog.expandedRow=state.eventLog.expandedRow===+t.dataset.id?0:+t.dataset.id;
+      render(); return;
+    case 'arch-page': {
+      const el=state.eventLog,v=t.dataset.v;
+      const total=archiveChips().length?archiveFilterEvents().length:ARCHIVE_TOTAL;
+      const pages=Math.max(1,Math.ceil(total/el.pageSize));
+      el.page=v==='prev'?Math.max(1,el.page-1):v==='next'?Math.min(pages,el.page+1):Math.max(1,Math.min(pages,+v));
+      render(); return;
+    }
+    case 'arch-advanced': state.eventLog.advanced=!state.eventLog.advanced; render(); return;
+    case 'arch-mobile-filter': state.eventLog.mobileOpen=!state.eventLog.mobileOpen; render(); return;
+    case 'arch-export': flash('已导出 eventlog_'+stamp()+'.csv（'+archiveFilterEvents().length+' 条 · UTF-8 BOM）'); return;
+    case 'arch-copy': flash('原始帧已复制到剪贴板'); return;
+    case 'filter': state.filter=t.dataset.v; state.popover=null; render(); return;
+    case 'bay-tab': state.bayTab=t.dataset.v; render(); return;
+    case 'bay-collapse': state.bayCollapsed=!state.bayCollapsed; render(); return;
+    case 'bay-open': state.bayOpen=true; render(); return;
+    case 'bay-close': state.bayOpen=false; render(); return;
+    case 'pop-del': state.popover=t.dataset.addr; render(); focusConfirm(); return;
+    case 'pop-cancel': state.popover=null; render(); return;
+    case 'pop-confirm': {
+      const addr=state.popover;
+      state.popover=null; render(); flash('通道已删除'); return;
+    }
+    case 'conn': state.conn=+t.dataset.i; state.expanded=0; render(); return;
+    case 'pkt': state.expanded=state.expanded===+t.dataset.i?-1:+t.dataset.i; render(); return;
+    case 'proto': render(); return;
+    case 'toast': flash(t.dataset.msg||'操作已执行'); return;
+  }
+  if(state.popover&&!e.target.closest('.popover')){state.popover=null;render();}
+});
+
+document.addEventListener('change',function(e){
+  const t=e.target,a=t.dataset&&t.dataset.act;
+  if(!a||['arch-tag','arch-source','arch-from','arch-to','arch-size','arch-demo'].indexOf(a)<0)return;
+  const el=state.eventLog;
+  if(a==='arch-tag'||a==='arch-source'){
+    el.filters[a==='arch-tag'?'tag':'source']=t.value; el.page=1; el.dateErr=false;
+  }else if(a==='arch-from'||a==='arch-to'){
+    el.filters[a==='arch-from'?'from':'to']=t.value;
+    el.dateErr=!!(el.filters.from&&el.filters.to&&el.filters.from>el.filters.to);
+    if(!el.dateErr)el.page=1;
+  }else if(a==='arch-size'){
+    el.page=Math.floor(((el.page-1)*el.pageSize)/+t.value)+1;
+    el.pageSize=+t.value;
+  }else if(a==='arch-demo'){
+    const d=t.value; el.demo=d;
+    el.filters=d==='active'?{level:'ERROR',tag:'all',source:'all',from:'',to:'',q:'原子写入'}
+      :d==='empty'?{level:'ERROR',tag:'all',source:'all',from:'',to:'',q:'绝不存在的关键词'}
+      :{level:'all',tag:'all',source:'all',from:'',to:'',q:''};
+    el.page=1; el.dateErr=false;
+  }
+  render();
+});
+
+let archQTimer=null;
+document.addEventListener('input',function(e){
+  const t=e.target;
+  if(!t.dataset||t.dataset.act!=='arch-q'||state.mode!=='eventlog')return;
+  clearTimeout(archQTimer);
+  const v=t.value,seq=++state.eventLog.searchSeq;
+  archQTimer=setTimeout(function(){
+    if(state.mode!=='eventlog'||seq!==state.eventLog.searchSeq)return;
+    const active=document.activeElement===t;
+    state.eventLog.filters.q=v; state.eventLog.page=1; render();
+    if(active){const n=$('[data-act="arch-q"]');if(n){n.focus();try{n.setSelectionRange(n.value.length,n.value.length);}catch(err){}}}
+  },300);
+});
+
+document.addEventListener('keydown',function(e){
+  if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.act==='arch-row'){
+    e.preventDefault();
+    const id=+e.target.dataset.id;
+    state.eventLog.expandedRow=state.eventLog.expandedRow===id?0:id;
+    render();
+    const r=$('[data-act="arch-row"][data-id="'+id+'"]');
+    if(r)r.focus();
+    return;
+  }
+  if((e.key==='Delete'||e.key==='Backspace')&&e.target.dataset&&e.target.dataset.act==='arch-chip-del'){
+    e.preventDefault(); e.target.click(); return;
+  }
+  if(e.key==='Escape'&&state.popover){state.popover=null;render();return;}
+  if(e.key==='Escape'&&state.mode==='eventlog'&&state.eventLog.specOpen){
+    e.preventDefault(); state.eventLog.specOpen=false; render(); return;
+  }
+  if(e.key==='Escape'&&state.mode==='eventlog'){
+    e.preventDefault();
+    state.mode=state.prevMode||'signal'; render();
+    const tab=$('#tab-'+state.mode); if(tab)tab.focus();
+    return;
+  }
+  if(e.key==='Enter'&&state.popover&&document.activeElement&&document.activeElement.dataset.act==='pop-confirm'){
+    state.popover=null;render();flash('通道已删除');return;
+  }
+  const rail=e.target.closest&&e.target.closest('.rail');
+  if(rail&&['ArrowDown','ArrowUp','ArrowRight','ArrowLeft'].indexOf(e.key)>=0){
+    const tabs=$$('.rail-tab[data-act="mode"]',rail);
+    const i=tabs.indexOf(document.activeElement);
+    if(i>=0){
+      e.preventDefault();
+      const next=(i+(e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+      const v=tabs[next].dataset.v;
+      if(v==='eventlog'&&state.mode!=='eventlog')state.prevMode=state.mode;
+      tabs[next].focus(); state.mode=v; state.popover=null; render();
+      $$('.rail-tab[data-act="mode"]')[next].focus();
+    }
+    return;
+  }
+  const inField=e.target.matches&&e.target.matches('input,textarea,select,[contenteditable]');
+  if(!inField&&(e.key==='l'||e.key==='L')){e.preventDefault();gotoLog();return;}
+  if(!inField&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+    const inViewer=e.target.closest&&e.target.closest('.viewer-bar');
+    if(inViewer||e.target===document.body){
+      e.preventDefault();
+      setScreen(e.key==='ArrowRight'?(state.screen===SCREENS.length?1:state.screen+1):(state.screen===1?SCREENS.length:state.screen-1));
+    }
+  }
+});
+
+(function init(){
+  try{const th=localStorage.getItem('sf-theme');if(th==='dark'||th==='light')BASE.theme=th;}catch(err){}
+  const hm=location.hash.match(/screen=(\d+)/);
+  setScreen(hm?Math.max(1,Math.min(SCREENS.length,+hm[1])):1);
+})();
+</script>
+</body>
+</html>

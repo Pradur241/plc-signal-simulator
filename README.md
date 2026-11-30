@@ -1,29 +1,40 @@
-# PLC Signal Simulator
+# Signal Forge
 
-**版本 0.2.0** · Python 3.10+ · MIT License · 支持 Windows / macOS / Linux
+**版本 0.3.0** · Python 3.10+ · MIT License · 支持 Windows / macOS / Linux
 
-跨平台的工业信号模拟器。它把自身伪装成一台 PLC（S7 Server + Modbus TCP 从站），持续向上位系统输出可控信号，用于协议联调、自动化测试与现场问题复现；同时内置客户端调试能力，可对真实 PLC 做点对点读写。既能作为开箱即用的桌面工具，也能作为 Python 库嵌入测试框架。
+跨平台 PLC 信号模拟器。它把自身伪装成一台 PLC（S7 Server、Modbus TCP 从站，可选 OPC UA Server），持续向上位系统输出可控信号，用于协议联调、自动化测试与现场问题复现；内置客户端调试可对真实 PLC 点对点读写，内置 SQLite 事件归档可回溯每一次操作。既能作为开箱即用的桌面工具，也能作为 Python 库嵌入测试框架。
 
 ## 界面预览
 
-**全部信号** —— 全局启停与状态总览，信号矩阵支持置位、脉冲、AUTO 自动变化：
+**信号台** —— 三协议运行态、信号矩阵、独立启停与配置侧舱：
 
-![全部信号页](docs/screenshots/01-overview.png)
+![信号台](docs/screenshots/01-signal.png)
 
-**S7 服务端** —— 独立配置端口、绑定 IP、区域大小，可单独启停：
+**客户端调试** —— 连接真实 PLC，读写并查看收发报文：
 
-![S7 页](docs/screenshots/02-s7.png)
+![客户端](docs/screenshots/03-client.png)
 
-**Modbus TCP 从站** —— 独立配置端口与单元号：
+**批量注入** —— JSON 批量写入，普通/原子两种模式：
 
-![Modbus 页](docs/screenshots/03-modbus.png)
+![批量](docs/screenshots/04-batch.png)
 
-**客户端调试** —— 连接真实 PLC 读写信号，显示收发报文与多会话记录：
+**报文解析** —— Hex 帧解析、构造与回写：
 
-![客户端调试页](docs/screenshots/04-client.png)
+![报文](docs/screenshots/05-parser.png)
 
-- **零外部运行依赖**：S7/Modbus 协议栈均为纯 Python 实现并随源码附带，无需安装系统级协议库。
-- **双协议一体**：既是虚拟 PLC 服务端，也是真实 PLC 客户端。
+**事件归档** —— SQLite 持久化、级别/分类/来源筛选与分页：
+
+![事件归档](docs/screenshots/06-eventlog.png)
+
+**主题与响应式** —— 五个模式共用同一套设计令牌，窄屏时侧舱变为抽屉，≤600px 时信号矩阵转为卡片：
+
+| 暗色主题 | 移动端 |
+|---|---|
+| ![暗色主题](docs/screenshots/02-signal-dark.png) | ![移动端](docs/screenshots/07-mobile.png) |
+
+- **三协议一体**：S7 与 Modbus TCP 协议栈为纯 Python 实现并随源码附带；OPC UA 为可选依赖，未安装时自动降级，不影响前两者。
+- **双角色**：既是虚拟 PLC 服务端，也是连接真实 PLC 的客户端。
+- **可回溯**：所有操作事件旁路写入 SQLite，跨重启保留，不改变原有内存日志契约。
 - **无业务耦合**：只处理标准工业协议与信号，不绑定任何上层业务系统。
 
 ## 目录
@@ -31,6 +42,7 @@
 - [界面预览](#界面预览)
 - [特性](#特性)
 - [快速开始](#快速开始)
+- [命令行参数](#命令行参数)
 - [界面导览](#界面导览)
 - [地址语法](#地址语法)
 - [配置](#配置)
@@ -41,27 +53,29 @@
 - [构建与打包](#构建与打包)
 - [测试](#测试)
 - [文档](#文档)
+- [版本历史](#版本历史)
 - [许可证](#许可证)
 
 ## 特性
 
 | 能力 | 说明 |
 |---|---|
-| 双协议服务端 | S7（I/Q/M/DB 区）与 Modbus TCP（线圈 / 离散输入 / 保持寄存器 / 输入寄存器）可同时运行，也可在界面各自独立启停 |
-| 信号操作 | 置位（set）、脉冲（pulse，可配次数/宽度/间隔）、配置导入导出、事件日志 |
+| 三协议服务端 | S7（I/Q/M/DB 区）、Modbus TCP（线圈/离散输入/保持寄存器/输入寄存器）、OPC UA（可选）可同时运行，也可在界面各自独立启停 |
+| 信号操作 | 置位（set）、脉冲（pulse）、配置导入导出、事件日志 |
 | 自动变化 | 方波翻转（toggle）、递增计数（counter）、范围随机（random），按周期持续更新信号；计数与随机仅用于寄存器 |
 | 批量读写 | 一次注入或读回多个地址，支持原子校验模式；入参兼容 `[{addr,value}]` 数组与 `{addr:value}` 映射 |
 | 报文解析 | 粘贴 Modbus TCP / S7comm 的 Hex 请求帧自动识别协议并解析，可把写操作批量回灌到模拟器；也能反向构造测试帧 |
-| 客户端调试 | 主动连接真实 PLC 做读写（S7 用 rack/slot，Modbus 用 unit id），支持多会话与收发报文记录 |
-| Web 界面 | 单文件 HTML/CSS/JS，无外部 CDN 依赖；四个页签，底部固定可折叠日志 |
+| 客户端调试 | 主动连接真实 PLC 做读写（S7 用 rack/slot，Modbus 用 unit id），支持多会话、持续读与收发报文记录 |
+| 事件归档 | 操作事件写入 SQLite（默认 `~/SignalForge/events.db`），支持级别/分类/来源/日期/全文筛选与 CSV 导出；失败不阻断主流程 |
+| Web 界面 | 单文件 HTML/CSS/JS，零外部 CDN；五个工作模式、明暗主题、响应式布局、键盘快捷键 |
 | 可扩展 | 驱动 / 动作 / HTTP 路由统一注册表，支持 entry point 插件 |
-| 多平台分发 | Electron 壳 + PyInstaller 后端，提供 Windows NSIS 安装版与免安装版；macOS / Linux 构建脚本齐备 |
+| 多平台分发 | Electron 壳 + PyInstaller 后端，提供 Windows NSIS 安装版与免安装版；Linux 提供 AppImage/deb 构建配置与免安装组装脚本 |
 
 ## 快速开始
 
 ### 方式一：桌面安装包
 
-从发布页下载对应平台的安装包即可，无需 Python 环境。Windows 提供安装版（NSIS）与免安装版（portable）两种。
+从发布页下载对应平台的安装包即可，无需 Python 环境。Windows 提供安装版（NSIS）与免安装版（portable）两种，文件名形如 `SignalForge-0.3.0-x64-setup.exe`。
 
 ### 方式二：源码运行
 
@@ -75,7 +89,7 @@ python -m s7sim --config bin/signals.gui.json
 bin\run_gui.bat
 ```
 
-默认会启动 S7 服务端（端口 `102`）、Modbus TCP 从站（端口 `5020`）和 HTTP 控制面（端口 `8080`），并自动打开浏览器界面。加 `--no-browser` 可禁止自动打开。
+默认启动 S7 服务端（端口 `102`）、Modbus TCP 从站（端口 `5020`）、OPC UA（端口 `4840`，需安装可选依赖）和 HTTP 控制面（端口 `8080`），并自动打开浏览器界面。加 `--no-browser` 可禁止自动打开。
 
 > **源码运行注意**：`vendor/` 目录内含就地依赖（纯 Python 协议栈），需连同项目根目录一起加入 `PYTHONPATH`，否则 `import s7` 会失败：
 >
@@ -86,22 +100,26 @@ bin\run_gui.bat
 > $env:PYTHONPATH = ".;./vendor"; python -m s7sim --config bin/signals.gui.json
 > ```
 >
-> 安装包不受此限制——打包时依赖已被收进后端。
+> 安装版与冻结后端不受此限制——打包时依赖已被收进后端。
 
-> **特权端口提示**：S7 默认端口 `102` 小于 1024，在 Linux/macOS 上以普通用户启动需要 `sudo` 或能力授权；Windows 无此限制。如需避免，可用 `--s7-port` 或配置改为 1024 以上的端口。
+> **OPC UA 可选**：需要 `pip install asyncua`（或 `pip install -e .[opcua]`）。未安装时 `/api/status.protocols.opc.available=false`，S7 / Modbus 正常可用。
+
+> **特权端口提示**：S7 默认端口 `102` 小于 1024，在 Linux/macOS 上以普通用户启动需要 `sudo` 或能力授权；Windows 无此限制。桌面版会自动降级到 `1102`，也可用 `--s7-port` 或配置改为 1024 以上的端口。
 
 ### 命令行参数
 
 ```
 --config PATH        配置 JSON 路径；不传则用内置默认信号
 --s7-port, --port N  S7 监听端口（覆盖配置）
---bind IP            S7 / Modbus 绑定 IP（覆盖配置）
+--bind IP            S7 / Modbus / OPC UA 绑定 IP（覆盖配置）
 --area-size N        S7 区域字节数（覆盖配置）
 --modbus-port N      Modbus TCP 监听端口（覆盖配置）
 --modbus-unit-id N   Modbus 单元号，1~247（覆盖配置）
+--opc-port N         OPC UA 监听端口（覆盖配置）
 --web-port N         界面 HTTP 端口，0 = 随机端口（覆盖配置）
 --web-host HOST      界面监听地址（覆盖配置）
---driver NAME        信号驱动：snap7 / modbus / both（默认取配置）
+--driver NAME        信号驱动：snap7 / modbus / both / opcua（默认取配置）
+--event-db PATH      事件归档 SQLite 路径；默认 ~/SignalForge/events.db，空串禁用
 --no-browser         不自动打开浏览器
 --verbose            打印 HTTP 访问日志
 --selftest           S7 + Modbus TCP 自检后退出
@@ -110,21 +128,19 @@ bin\run_gui.bat
 
 ## 界面导览
 
-界面顶部有四个页签，参数与控件按页隔离：
+左侧固定模式导轨提供五个工作模式，参数与控件按模式隔离：
 
-| 页签 | 内容 |
+| 模式 | 内容 |
 |---|---|
-| **全部信号** | 全局总览、两协议运行状态与统一启停；不放单协议参数 |
-| **S7 · 西门子** | S7 服务端端口、绑定 IP、区域大小与独立启停；S7-1200/1500 的 rack/slot 参考 |
-| **Modbus TCP** | Modbus 从站端口、单元号与独立启停 |
-| **客户端调试** | 连接真实 PLC，读写信号并查看收发报文；支持多会话 |
+| **信号台** | 全局总览、三协议运行状态与统一启停；信号矩阵支持置位、脉冲、AUTO；右侧/顶部配置侧舱管理端口、绑定 IP、区域大小与信号表 |
+| **客户端** | 连接真实 PLC，读写信号、持续读、查看收发报文；支持多会话页签 |
+| **批量** | JSON 批量注入或读回，普通写入与原子写入两种语义 |
+| **报文** | Hex 报文解析、构造；可把解析出的写操作回灌模拟器 |
+| **日志** | SQLite 事件归档：级别/分类/来源/日期/全文筛选、分页、CSV 导出、存储规格查看 |
 
-「信号矩阵」面板顶部提供折叠工具区：
+顶栏常驻全局状态：运行 pill、三个 DIN 协议模块槽（S7 / Modbus / OPC UA）、时钟、日志入口与主题切换。顶栏日志入口在有错误事件时显示红点，快捷键 `L` 直达；`Esc` 关闭抽屉或返回上一模式。
 
-- **批量读写 / 报文解析**：批量注入、批量读回、Hex 报文解析与构造。
-- **AUTO 控制条**：为指定地址启停自动变化规则。
-
-所有协议可同时运行，也可在各自页签独立启停；改动端口后需点「应用配置并重启」才会生效。
+界面在 ≤900px 时配置侧舱变为抽屉，≤600px 时信号矩阵转为卡片式布局。
 
 ## 地址语法
 
@@ -134,6 +150,7 @@ bin\run_gui.bat
 | S7 | `DB200.DBX1082.0` | 数据块位地址，格式为 `DB<号>.DBX<字节>.<位>` |
 | Modbus | `COIL0` / `DI0` | 线圈 / 离散输入（位） |
 | Modbus | `HR0` / `IR0` | 保持寄存器 / 输入寄存器（16 位整数，0~65535） |
+| OPC UA | `ns=2;s=I0.1` | 节点标识与信号地址一一对应，命名空间索引以运行时为准 |
 
 位地址只接受 0/1；寄存器接受 0~65535。所有地址必须先在配置的信号表中声明，才能被写入类操作使用。
 
@@ -153,7 +170,9 @@ bin\run_gui.bat
     "http_host": "127.0.0.1",
     "http_port": "8080",
     "modbus_port": "5020",
-    "modbus_unit_id": 1
+    "modbus_unit_id": 1,
+    "opc_port": 4840,
+    "opc_namespace": "http://signalforge.local/opcua"
   },
   "pulse": { "width_ms": "600", "gap_ms": "50", "count": "1" },
   "signals": [
@@ -165,15 +184,17 @@ bin\run_gui.bat
 
 | 字段 | 说明 |
 |---|---|
-| `driver` | `s7` / `modbus` / `both` |
+| `driver` | `snap7` / `modbus` / `both` / `opcua` |
 | `server.port` | S7 服务端端口，默认 102 |
-| `server.bind_ip` | S7 / Modbus 绑定地址，默认 `0.0.0.0` |
+| `server.bind_ip` | S7 / Modbus / OPC UA 绑定地址，默认 `0.0.0.0` |
 | `server.area_size` | S7 每区字节数，默认 4096 |
 | `server.http_port` | 控制面端口，`0` 表示由系统分配随机端口 |
 | `server.modbus_port` | Modbus TCP 端口，默认 5020 |
 | `server.modbus_unit_id` | Modbus 单元号，1~247 |
+| `server.opc_port` | OPC UA 端口，默认 4840 |
+| `server.opc_namespace` | OPC UA 命名空间 URI，默认 `http://signalforge.local/opcua` |
 | `pulse.*` | 脉冲默认宽度 / 间隔（毫秒）与次数 |
-| `signals[]` | 信号表：`addr` 必填，`name` 可选，`value` 为初始 0/1 |
+| `signals[]` | 信号表：`addr` 必填，`name` 可选，`value` 为初始值 |
 
 兼容旧版扁平写法：`signals` 也接受 `{ "I0.1": 0, "Q2.3": 1 }` 形式的地址到初始值映射；顶层直接写地址键值对亦可。
 
@@ -182,10 +203,12 @@ bin\run_gui.bat
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/` | Web 界面 |
-| GET | `/api/status` | 运行状态、协议、自动任务、客户端会话、动作用量 |
+| GET | `/api/status` | 运行状态、协议、自动任务、客户端会话、动作用量；可选 `since` 做日志增量 |
+| GET | `/api/events` | 归档事件分页查询（`level`/`tag`/`source`/`from`/`to`/`q`/`page`/`page_size`） |
+| GET | `/api/events/stats` | 归档统计、保留策略与存储规格 |
 | GET | `/api/config` | 当前配置 |
 | GET | `/api/routes` | 运行时路由清单（含插件注册） |
-| POST | `/api/start` | 启动全部协议 |
+| POST | `/api/start` | 启动全部可用协议 |
 | POST | `/api/stop` | 停止全部协议 |
 | POST | `/api/apply` | 应用配置并重启 |
 | POST | `/api/config` | 更新配置 |
@@ -195,9 +218,9 @@ bin\run_gui.bat
 
 - 所有 `/api/action/*` 的响应统一为 `{"ok": true, "result": {...}}`，业务字段在 `result` 内。
 - 信号操作走 `POST /api/action/pulse` 与 `POST /api/action/set`；**没有** `/api/pulse`、`/api/set` 这类路径。
-- 桌面壳启动时用 `--web-port 0` 获取随机端口，后端向 stdout 输出 `S7SIM_READY http://127.0.0.1:<port>/` 作为握手信号。
+- 桌面壳启动时用 `--web-port 0` 获取随机端口，后端向 stdout 输出 `SIGNALFORGE_READY http://127.0.0.1:<port>/` 作为握手信号（旧版 `S7SIM_READY` 仍被桌面壳识别）。
 
-完整字段定义、错误码与对接示例见 `docs/对外接口契约.md`。
+完整字段定义、错误码与对接示例见 [`docs/对外接口契约.md`](docs/对外接口契约.md)。
 
 ## 内置动作
 
@@ -209,7 +232,7 @@ bin\run_gui.bat
 |---|---|---|
 | `pulse` | `addr`, `count?`, `width_ms?`, `gap_ms?` | 异步脉冲输出 |
 | `set` | `addr`, `value` | 置位（0/1） |
-| `protocol_start` / `protocol_stop` | `name` | 启停单个协议（s7 / modbus） |
+| `protocol_start` / `protocol_stop` | `name` | 启停单个协议（`s7` / `modbus` / `opc`） |
 
 **自动变化**
 
@@ -279,18 +302,20 @@ def my_action(engine, value: int) -> dict:
 s7sim/                 核心包
   address.py           S7 / Modbus 地址解析
   config.py            配置模型与校验
-  drivers.py           S7 / Modbus / 双协议驱动
+  drivers.py           S7 / Modbus / OPC UA 驱动
+  opcua.py             OPC UA 可选驱动
   engine.py            引擎与生命周期
   actions.py           内置动作
   auto.py              自动变化规则
   frame.py             报文解析与构造
   probe.py             客户端调试（真实 PLC 读写）
+  events_store.py      SQLite 事件归档
   server.py            HTTP 控制面与静态界面
   registry.py          扩展注册表
   events.py            事件总线
   web/index.html       单文件 Web 界面
 bin/                   默认配置与启动脚本
-docs/                  对外契约与选型说明
+docs/                  契约、前端设计、打包发布与设计稿
 electron/              Electron 桌面壳
 scripts/               构建与打包脚本
 tests/                 单元测试
@@ -307,68 +332,24 @@ python scripts/build_backend.py
 cd electron && npm install && npm run dist
 ```
 
-产物输出到 `dist-electron/`，包含安装版与免安装版。
+产物输出到 `dist-electron/`：
 
-### Ubuntu 免安装版
+- `SignalForge-0.3.0-x64-setup.exe`（NSIS 安装版）
+- `SignalForge-0.3.0-x64-portable.exe`（免安装版）
+- `win-unpacked/`（解包目录）
 
-Ubuntu 版**不冻结 Python 后端**，由 Electron 调用系统 `python3` 启动随包源码，因此目标机器需 Python 3.10+。在具备 Electron Linux 运行时（交叉构建解压产物或 Linux 上 `npm run dist`）后可手工组装：
+后端目录为 `dist/signal-forge-backend/`，可执行文件为 `signal-forge-backend.exe`。
+
+Ubuntu 免安装版：
 
 ```bash
 python scripts/build_ubuntu_portable.py
+# 产物：dist-ubuntu-portable/SignalForge-0.3.0-ubuntu-x64.tar.gz
 ```
 
-产物：`dist-ubuntu-portable/S7-Signal-Simulator-0.2.0-ubuntu-x64.tar.gz`
+Linux 版不冻结后端，由 Electron 调用系统 `python3` 启动随包源码，目标机器需 Python 3.10+。
 
-Ubuntu 上运行：
-
-```bash
-tar -xzf S7-Signal-Simulator-0.2.0-ubuntu-x64.tar.gz
-cd linux-unpacked && ./s7-signal-simulator
-```
-
-普通用户无法绑定特权端口 102，程序会自动降级到 1102；如需 102，用 `sudo setcap 'cap_net_bind_service=+ep' $(readlink -f $(which python3))` 授权。详细依赖与排错见包内 `README-UBUNTU.md`。
-
-如需 AppImage / deb，在 Ubuntu 机器上用 Linux 专用配置构建：
-
-```bash
-cd electron && npm install
-npx electron-builder --config builder.linux.json
-```
-
-### 降低 Gitee Release 附件体积
-
-Gitee 单个附件上限 100 MB。未裁剪的 NSIS 安装包约 124 MB，其中 Electron 45 运行时本身占绝大部分（解包后约 379 MB，含 49 MB 语言包）。按以下步骤裁剪：
-
-1. 在 `electron/package.json` 的 `build` 中加 `"electronLanguages": ["zh-CN", "en-US"]`，只保留中英文语言包。完整重新打包后，安装包约 116 MB、免安装版约 105 MB。
-2. 如需把附件压到 100 MB 以内，先执行 `npm run pack` 生成 `dist-electron/win-unpacked`，再运行裁剪脚本：
-
-   ```bash
-   python scripts/trim_electron_runtime.py dist-electron/win-unpacked
-   ```
-
-   脚本会把多余语言包和非必需 Chromium 组件（DXC/D3D 编译器、SwiftShader/Vulkan、ffmpeg、Chromium 许可证页）移到备份目录，不直接删除。然后用裁剪后的目录重建安装包：
-
-   ```bash
-   cd electron
-   npx electron-builder --prepackaged "<abs>/dist-electron/win-unpacked" --win
-   ```
-
-3. 实测裁剪后直接压缩 `win-unpacked` 得到的 7z 包为 97,882,509 字节（约 93 MiB），可稳定作为单个附件上传，用户解压后运行 `S7-Modbus Signal Simulator.exe`：
-
-   ```bash
-   electron/node_modules/electron-winstaller/vendor/7z.exe a -t7z -mx=9 -mfb=64 -md=64m release.7z dist-electron/win-unpacked/*
-   ```
-
-   portable 免安装版实测在 100–104 MB 之间波动，不宜作为 Gitee 附件；NSIS 安装版约 105–109 MB，仍超限。若必须提供安装包，建议拆分附件或改在其他渠道分发。
-
-> 注意：移出的 Chromium 组件只影响 WebGPU/Vulkan 软渲染等边缘场景，Windows 10/11 常规桌面渲染不受影响。裁剪前请确认目标机器环境。
-
-离线或网络受限时，可复用已有的 Electron 运行时，跳过下载阶段：
-
-```bash
-cp -rf dist/s7sim-backend/. dist-electron/win-unpacked/resources/backend/
-npx electron-builder --prepackaged "<abs>/dist-electron/win-unpacked" --win
-```
+命名约定、版本同步、AppImage/deb 构建、Gitee 附件体积裁剪与发版清单见 [`docs/打包发布.md`](docs/打包发布.md)。
 
 ## 测试
 
@@ -376,21 +357,26 @@ npx electron-builder --prepackaged "<abs>/dist-electron/win-unpacked" --win
 PYTHONPATH=".;./vendor" python -m unittest discover -s tests -v
 ```
 
-测试覆盖地址解析、协议读写、自动变化、批量操作、报文解析与客户端读写回环。也可用 `python -m s7sim --selftest` 做一次 S7 + Modbus 自检。
+测试覆盖地址解析、协议读写、自动变化、批量操作、报文解析、客户端读写回环、SQLite 归档与 OPC UA 可选驱动。也可用 `python -m s7sim --selftest` 做一次 S7 + Modbus 自检。
 
 ## 文档
 
-- `docs/对外接口契约.md`：地址语法、配置 schema、HTTP API、动作定义、错误码与对接示例。对接方以此为准。
+- [`docs/README.md`](docs/README.md)：文档索引与维护约定。
+- [`docs/对外接口契约.md`](docs/对外接口契约.md)：地址语法、配置 schema、HTTP API、动作定义、错误码与对接示例。对接方以此为准。
+- [`docs/前端设计.md`](docs/前端设计.md)：设计令牌、布局断点、组件与验收方式。
+- [`docs/打包发布.md`](docs/打包发布.md)：命名约定、构建步骤与发版检查清单。
+- [`docs/prototype/signal-forge-ui-v2.html`](docs/prototype/signal-forge-ui-v2.html)：交互设计稿。
 
 ## 版本历史
 
 | 版本 | 主要内容 |
 |---|---|
+| 0.3.0 | 工程更名为 Signal Forge：统一产品名、包名、appId、产物名与文档；前端改为「冷钢仪表台」五模式（信号台/客户端/批量/报文/日志），新增明暗主题与移动端布局；新增 SQLite 事件归档与可选 OPC UA 数据面 |
 | 0.2.0 | 双协议同时驱动与独立启停、自动变化规则、批量读写与报文解析、客户端调试；默认 S7 端口对齐到 102 |
 | 0.1.0 | 初始版本：S7 虚拟服务端、Web 配置界面、脉冲与置位、事件日志 |
 
-版本号同步定义在 `pyproject.toml` 与 `electron/package.json`，并作为 git tag（`v0.2.0`）标记发布点。
+版本号同步定义在 `pyproject.toml`、`s7sim/__init__.py` 与 `electron/package.json`，并作为 git tag（`v0.3.0`）标记发布点。Python 模块名仍为 `s7sim`，命令 `signalforge` 与旧命令 `s7sim` 等价。
 
 ## 许可证
 
-MIT License。详见 `LICENSE`。
+MIT License。详见 [LICENSE](LICENSE)。

@@ -1,10 +1,13 @@
 {
-  "name": "s7-signal-simulator",
-  "productName": "S7-Modbus Signal Simulator",
-  "version": "0.2.0",
-  "description": "S7 信号模拟器桌面版（Electron 壳 + Python 后端）",
+  "name": "signal-forge",
+  "productName": "Signal Forge",
+  "version": "0.3.0",
+  "description": "Signal Forge：S7 / Modbus TCP / OPC UA 信号模拟器（Electron 壳 + Python 后端）",
   "main": "main.js",
   "license": "MIT",
+  "author": {
+    "name": "Signal Forge contributors"
+  },
   "private": true,
   "scripts": {
     "start": "electron .",
@@ -16,8 +19,14 @@
     "electron-builder": "^26.6.0"
   },
   "build": {
-    "appId": "com.example.signalsim",
-    "productName": "S7-Modbus Signal Simulator",
+    "appId": "com.signalforge.app",
+    "productName": "Signal Forge",
+    "copyright": "Copyright © 2026 Signal Forge contributors",
+    "compression": "maximum",
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
     "directories": {
       "output": "../dist-electron"
     },
@@ -29,7 +38,7 @@
     ],
     "extraResources": [
       {
-        "from": "../dist/s7sim-backend",
+        "from": "../dist/signal-forge-backend",
         "to": "backend",
         "filter": [
           "**/*"
@@ -59,29 +68,40 @@
       }
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         "nsis",
         "portable"
       ]
     },
-    "mac": {
-      "target": [
-        "dmg"
-      ],
-      "category": "public.app-category.developer-tools"
-    },
-    "linux": {
-      "target": [
-        "AppImage",
-        "deb"
-      ],
-      "category": "Development"
-    },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
+      "createDesktopShortcut": true,
+      "shortcutName": "Signal Forge",
+      "uninstallDisplayName": "Signal Forge ${version}",
+      "artifactName": "SignalForge-${version}-${arch}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "SignalForge-${version}-${arch}-portable.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.developer-tools",
+      "artifactName": "SignalForge-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Development",
+      "maintainer": "Signal Forge contributors <signalforge@users.noreply.github.com>",
+      "artifactName": "SignalForge-${version}-${arch}.${ext}"
     }
   }
 }

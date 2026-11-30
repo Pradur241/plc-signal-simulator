@@ -11,6 +11,7 @@ from .address import parse_address
 from .auto import AutoManager
 from .config import AppConfig
 from .events import EventBus
+from .opcua import HAS_ASYNCUA
 from .probe import ProbeManager
 from .registry import ACTION_REGISTRY, DRIVER_REGISTRY
 
@@ -49,9 +50,11 @@ class S7Engine:
         if callable(impl):
             return impl()
         name = str(self.driver_name).lower()
+        opc = HAS_ASYNCUA and name in ("opcua", "opc")
         return {
             "s7": {"available": name in ("snap7", "s7"), "running": name in ("snap7", "s7") and self.running},
             "modbus": {"available": name == "modbus", "running": name == "modbus" and self.running},
+            "opc": {"available": opc, "running": opc and bool(getattr(self.driver, "started", False))},
         }
 
     def start_protocol(self, name: str) -> None:
@@ -82,15 +85,14 @@ class S7Engine:
 
     def start(self) -> None:
         """启动全部可用协议（兼容旧 API）。"""
-        for name in ("s7", "modbus"):
-            state = self.protocol_status().get(name, {})
+        for name, state in list(self.protocol_status().items()):
             if state.get("available") and not state.get("running"):
                 self.start_protocol(name)
 
     def stop(self) -> None:
         """停止全部协议（兼容旧 API）。自动规则随协议停止一并清理。"""
-        for name in ("s7", "modbus"):
-            if self.protocol_status().get(name, {}).get("running"):
+        for name, state in list(self.protocol_status().items()):
+            if state.get("running"):
                 self.stop_protocol(name)
         if self.auto.has_active():
             self.auto.stop_all()

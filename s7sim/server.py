@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .engine import S7Engine
+from .events_store import EventStore, NullEventStore
 from .registry import ROUTE_REGISTRY, Route
 
 
@@ -25,7 +26,8 @@ def route(method: str, path: str):
 
 class ApiServer:
     def __init__(self, engine: S7Engine, host: str = "127.0.0.1", port: int = 8080,
-                 index_path: Path | None = None, verbose: bool = False):
+                 index_path: Path | None = None, verbose: bool = False,
+                 event_store: EventStore | None = None):
         self.engine = engine
         self.host = host
         self.port = port
@@ -34,6 +36,7 @@ class ApiServer:
         self._logs: list[dict[str, Any]] = []
         self._seq = 0
         self._lock = threading.RLock()
+        self.events = event_store if event_store is not None else NullEventStore()
         engine.bus.subscribe("log", self._on_log)
 
     def _on_log(self, payload: dict[str, Any]) -> None:
@@ -48,6 +51,10 @@ class ApiServer:
             )
             if len(self._logs) > 300:
                 del self._logs[: len(self._logs) - 300]
+        # 归档为旁路：失败不影响内存日志与主控制流程
+        self.events.append(payload.get("text", ""), **{
+            k: v for k, v in payload.items() if k != "text"
+        })
 
     def status(self, since: int = 0) -> dict[str, Any]:
         """完整状态；since>0 时日志只返回 seq 更大的增量，前端每 500ms 轮询可省去全量日志序列化。"""
@@ -110,15 +117,16 @@ class ApiServer:
     def serve_forever(self) -> None:
         httpd = self.make_httpd()
         self.port = httpd.server_address[1]
-        print(f"[s7sim] 界面地址: http://{self.host}:{self.port}/")
-        print(f"S7SIM_READY http://127.0.0.1:{self.port}/", flush=True)
-        print("[s7sim] 自动化: GET /pulse?addr=I0.1&count=1&width=0.6  |  GET /show")
+        print(f"[signalforge] 界面地址: http://{self.host}:{self.port}/")
+        print(f"SIGNALFORGE_READY http://127.0.0.1:{self.port}/", flush=True)
+        print("[signalforge] 自动化: GET /pulse?addr=I0.1&count=1&width=0.6  |  GET /show")
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:
             pass
         finally:
             self.engine.stop()
+            self.events.close()
             httpd.server_close()
 
 
@@ -129,6 +137,8 @@ class ApiHandler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
+        # 桌面壳与浏览器都复用同一 URL；禁止缓存，升级后不会继续用旧界面。
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
@@ -161,6 +171,30 @@ def status(api: ApiServer, handler: ApiHandler, params: dict) -> None:
     except (TypeError, ValueError):
         since = 0
     handler._json(200, api.status(since=since))
+
+
+@route("GET", "/api/events")
+def events(api: ApiServer, handler: ApiHandler, params: dict) -> None:
+    def integer(name: str, default: int) -> int:
+        try:
+            return int(params.get(name, default))
+        except (TypeError, ValueError):
+            return default
+    handler._json(200, api.events.query(
+        level=str(params.get("level", "all")),
+        tag=str(params.get("tag", "all")),
+        source=str(params.get("source", "all")),
+        date_from=str(params.get("from", "")),
+        date_to=str(params.get("to", "")),
+        q=str(params.get("q", "")),
+        page=integer("page", 1),
+        page_size=integer("page_size", 25),
+    ))
+
+
+@route("GET", "/api/events/stats")
+def events_stats(api: ApiServer, handler: ApiHandler, _params: dict) -> None:
+    handler._json(200, api.events.stats())
 
 
 @route("GET", "/api/config")

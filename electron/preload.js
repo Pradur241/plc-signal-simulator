@@ -2,7 +2,7 @@
 
 const { contextBridge } = require('electron');
 
-contextBridge.exposeInMainWorld('s7simDesktop', {
+contextBridge.exposeInMainWorld('signalForgeDesktop', {
   platform: process.platform,
-  appName: 'S7 Signal Simulator'
+  appName: 'Signal Forge'
 });

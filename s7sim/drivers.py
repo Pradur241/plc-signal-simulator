@@ -12,6 +12,7 @@ from s7.util import get_bool, set_bool
 from .address import AddressKey, is_modbus_key, parse_address
 from .config import ServerConfig
 from .modbus import ModbusStore, ModbusTCPServer
+from .opcua import HAS_ASYNCUA, OpcUaDriver
 from .registry import DRIVER_REGISTRY
 
 
@@ -165,17 +166,28 @@ class ModbusDriver:
         }
 
 
+@DRIVER_REGISTRY.register("opcua")
+class OpcUaOnlyDriver(OpcUaDriver):
+    """单独使用 OPC UA 模式；值保存在驱动自身镜像中。"""
+
+
 @DRIVER_REGISTRY.register("both")
 class BothDriver:
-    """S7 与 Modbus 可并行运行，按地址前缀分发；两个协议可独立启停。"""
+    """S7、Modbus 与 OPC UA 可并行运行，按地址前缀分发；协议可独立启停。"""
 
-    ALIASES = {"s7": ("s7", "snap7", "plc"), "modbus": ("modbus", "mb", "modbus_tcp")}
+    ALIASES = {
+        "s7": ("s7", "snap7", "plc"),
+        "modbus": ("modbus", "mb", "modbus_tcp"),
+        "opc": ("opc", "opcua", "opc_ua"),
+    }
 
     def __init__(self, config: ServerConfig, log: Callable[[str], None]):
         self.config = config
         self.log = log
         self.s7 = Snap7ServerDriver(config, log)
         self.modbus = ModbusDriver(config, log)
+        self.opc = OpcUaDriver(config, log)
+        self.opc.bind(self)
 
     @classmethod
     def normalize(cls, name: str) -> str:
@@ -183,10 +195,15 @@ class BothDriver:
         for protocol, aliases in cls.ALIASES.items():
             if key in aliases:
                 return protocol
-        raise ValueError(f"未知协议 {name!r}，可选 s7 / modbus")
+        raise ValueError(f"未知协议 {name!r}，可选 s7 / modbus / opc")
 
     def _member(self, name: str):
-        return self.s7 if self.normalize(name) == "s7" else self.modbus
+        protocol = self.normalize(name)
+        if protocol == "s7":
+            return self.s7
+        if protocol == "modbus":
+            return self.modbus
+        return self.opc
 
     def _pick(self, addr: str):
         key, _, _ = parse_address(addr)
@@ -194,12 +211,15 @@ class BothDriver:
 
     def add_signal(self, addr: str, value: int = 0) -> None:
         self._pick(addr).add_signal(addr, value)
+        self.opc.add_signal(addr, value)
 
     def start(self) -> None:
         self.s7.start()
         self.modbus.start()
+        self.opc.start()
 
     def stop(self) -> None:
+        self.opc.stop()
         self.modbus.stop()
         self.s7.stop()
 
@@ -219,6 +239,7 @@ class BothDriver:
         return {
             "s7": {"available": True, "running": bool(self.s7.started)},
             "modbus": {"available": True, "running": self.modbus.server is not None},
+            "opc": {"available": HAS_ASYNCUA, "running": bool(self.opc.started)},
         }
 
     def read(self, addr: str) -> bool:
@@ -229,6 +250,7 @@ class BothDriver:
 
     def write(self, addr: str, value: int) -> None:
         self._pick(addr).write(addr, value)
+        self.opc.sync_value(addr, value)
 
     def describe(self) -> dict[str, Any]:
         return {
@@ -236,4 +258,5 @@ class BothDriver:
             "protocols": self.protocol_status(),
             "s7": self.s7.describe(),
             "modbus": self.modbus.describe(),
+            "opc": self.opc.describe(),
         }

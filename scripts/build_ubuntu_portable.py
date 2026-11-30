@@ -23,7 +23,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ELECTRON = ROOT / "electron"
 DEFAULT_RUNTIME = ROOT / "dist-ubuntu-probe" / "linux-unpacked"
 DEFAULT_OUT = ROOT / "dist-ubuntu-portable" / "linux-unpacked"
-APP_NAME = "s7-signal-simulator"
+APP_NAME = "signal-forge"
+PRODUCT_NAME = "Signal Forge"
 
 
 def run(cmd: list[str]) -> None:
@@ -96,9 +97,10 @@ def main() -> None:
             p.chmod(p.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
     # 5. 写构建清单，便于核对内容
+    version = json.loads((ELECTRON / "package.json").read_text(encoding="utf-8"))["version"]
     manifest = {
-        "product": "S7-Modbus Signal Simulator",
-        "version": json.loads((ELECTRON / "package.json").read_text(encoding="utf-8"))["version"],
+        "product": PRODUCT_NAME,
+        "version": version,
         "platform": "linux-x64",
         "backend": "system-python3",
         "python_requires": ">=3.10",
@@ -116,7 +118,7 @@ def main() -> None:
 
     # 6. 打 tar.gz（显式设置 Linux 可执行位，Windows 上 copytree 不保留）
     if not no_archive:
-        archive = out.parent / "S7-Signal-Simulator-0.2.0-ubuntu-x64.tar.gz"
+        archive = out.parent / f"SignalForge-{version}-ubuntu-x64.tar.gz"
         print(f"[build] 打包: {archive}", flush=True)
         with tarfile.open(archive, "w:gz") as tf:
             tf.add(out, arcname=out.name, filter=_tar_filter)

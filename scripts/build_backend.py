@@ -1,9 +1,9 @@
-"""把 s7sim 后端冻结成独立目录，供 Electron 作为 extraResources 打包。
+"""把 Signal Forge 后端冻结成独立目录，供 Electron 作为 extraResources 打包。
 
 用法：
     python scripts/build_backend.py [--clean]
 
-产物：dist/s7sim-backend/（Windows 为 s7sim-backend.exe，其余为 s7sim-backend）
+产物：dist/signal-forge-backend/（Windows 为 signal-forge-backend.exe，其余为 signal-forge-backend）
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / "dist" / "s7sim-backend"
+BINARY = "signal-forge-backend"
+DIST = ROOT / "dist" / BINARY
 
 
 def run(cmd: list[str]) -> None:
@@ -24,7 +25,7 @@ def run(cmd: list[str]) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="冻结 s7sim 后端")
+    parser = argparse.ArgumentParser(description="冻结 Signal Forge 后端")
     parser.add_argument("--clean", action="store_true", help="清理旧的构建产物")
     args = parser.parse_args()
 
@@ -40,7 +41,7 @@ def main() -> None:
         "--clean",
         "--onedir",
         "--name",
-        "s7sim-backend",
+        BINARY,
         "--paths",
         str(ROOT),
         "--paths",
@@ -57,7 +58,7 @@ def main() -> None:
     ]
     run(cmd)
 
-    exe = DIST / ("s7sim-backend.exe" if sys.platform == "win32" else "s7sim-backend")
+    exe = DIST / (f"{BINARY}.exe" if sys.platform == "win32" else BINARY)
     if not exe.exists():
         raise SystemExit(f"构建失败：未生成 {exe}")
     print(f"[build] 后端目录: {DIST}")

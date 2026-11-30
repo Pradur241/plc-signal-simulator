@@ -20,6 +20,8 @@ class ServerConfig:
     http_port: int = 8080
     modbus_port: int = 5020
     modbus_unit_id: int = 1
+    opc_port: int = 4840
+    opc_namespace: str = "http://signalforge.local/opcua"
 
 
 @dataclass
@@ -66,6 +68,8 @@ class AppConfig:
             http_port=int(server_raw.get("http_port", 8080)),
             modbus_port=int(server_raw.get("modbus_port", 5020)),
             modbus_unit_id=int(server_raw.get("modbus_unit_id", 1)),
+            opc_port=int(server_raw.get("opc_port", 4840)),
+            opc_namespace=str(server_raw.get("opc_namespace", "http://signalforge.local/opcua")),
         )
         pulse = PulseConfig(
             width_ms=float(pulse_raw.get("width_ms", 600)),
@@ -77,6 +81,10 @@ class AppConfig:
             raise ValueError("端口和区域大小必须大于 0")
         if server.modbus_port <= 0:
             raise ValueError("modbus_port 必须大于 0")
+        if server.opc_port <= 0:
+            raise ValueError("opc_port 必须大于 0")
+        if not server.opc_namespace.strip():
+            raise ValueError("opc_namespace 不能为空")
         if not 1 <= server.modbus_unit_id <= 247:
             raise ValueError("modbus_unit_id 必须在 1~247 之间")
         if pulse.width_ms < 0 or pulse.gap_ms < 0 or pulse.count <= 0:

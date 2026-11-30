@@ -1,7 +1,12 @@
 {
-  "appId": "com.example.signalsim",
-  "productName": "S7-Modbus Signal Simulator",
+  "appId": "com.signalforge.app",
+  "productName": "Signal Forge",
+  "copyright": "Copyright © 2026 Signal Forge contributors",
   "compression": "maximum",
+  "electronLanguages": [
+    "zh-CN",
+    "en-US"
+  ],
   "directories": {
     "output": "../dist-ubuntu"
   },
@@ -36,11 +41,13 @@
     }
   ],
   "linux": {
+    "icon": "build/icon.png",
     "target": [
       "AppImage",
       "deb"
     ],
     "category": "Development",
-    "artifactName": "S7-Signal-Simulator-${version}-${arch}.${ext}"
+    "maintainer": "Signal Forge contributors <signalforge@users.noreply.github.com>",
+    "artifactName": "SignalForge-${version}-${arch}.${ext}"
   }
 }

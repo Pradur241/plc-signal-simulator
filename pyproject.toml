@@ -3,15 +3,23 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "s7-signal-sim"
-version = "0.2.0"
-description = "Cross-platform S7 signal simulator for upstream system debugging"
+name = "signal-forge"
+version = "0.3.0"
+description = "Signal Forge：S7 / Modbus TCP / OPC UA 信号模拟器，用于上位系统联调与自动化测试"
+readme = "README.md"
 requires-python = ">=3.10"
-# S7 协议库（纯 Python 版 python-snap7 3.6）已 vendor 到 vendor/，
-# 避免依赖源里只有老的 C 绑定版 2.0.2 导致安装失败。
+license = { text = "MIT" }
+# 核心运行零外部依赖：S7 协议栈以纯 Python 形式 vendor 到 vendor/，
+# 避免依赖源里只有旧 C 绑定版 python-snap7 2.0.2 导致安装失败。
 dependencies = []
 
+[project.optional-dependencies]
+# OPC UA 数据面为可选能力：未安装 asyncua 时驱动自动降级，S7 / Modbus 不受影响。
+opcua = ["asyncua>=1.1"]
+
 [project.scripts]
+signalforge = "s7sim.cli:main"
+# 兼容旧命令名，行为与 signalforge 完全一致。
 s7sim = "s7sim.cli:main"
 
 [tool.setuptools.packages.find]

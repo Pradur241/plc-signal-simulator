@@ -1,2 +1,4 @@
-# S7 协议库已 vendor 到 vendor/snap7 + vendor/s7（纯 Python 实现），无需外部依赖。
+# 核心运行无需外部依赖：S7 协议库已 vendor 到 vendor/snap7 + vendor/s7（纯 Python 实现）。
+# 可选：OPC UA 数据面需要 asyncua（未安装时 OPC 驱动自动降级，S7/Modbus 不受影响）。
+#   pip install asyncua
 # 开发工具按需单独安装：pip install pyinstaller

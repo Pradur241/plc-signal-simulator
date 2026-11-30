@@ -1,6 +1,6 @@
-"""S7 信号模拟器：跨平台、可扩展的假 PLC 调试工具。"""
+"""Signal Forge：跨平台、可扩展的 PLC 信号模拟器（S7 / Modbus TCP / OPC UA）。"""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 from .config import AppConfig
 from .engine import S7Engine

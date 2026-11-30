@@ -8,7 +8,9 @@
     "http_enabled": true,
     "http_port": "8080",
     "modbus_port": "5020",
-    "modbus_unit_id": 1
+    "modbus_unit_id": 1,
+    "opc_port": 4840,
+    "opc_namespace": "http://signalforge.local/opcua"
   },
   "pulse": {
     "width_ms": "600",

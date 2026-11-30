@@ -11,7 +11,7 @@
   dxcompiler.dll、d3dcompiler_47.dll、vk_swiftshader.dll、
   vulkan-1.dll、ffmpeg.dll、LICENSES.chromium.html
 
-裁剪后需用 --prepackaged 重新生成安装包，参见 README。
+裁剪后需用 --prepackaged 重新生成安装包，参见 docs/打包发布.md。
 """
 
 from __future__ import annotations
