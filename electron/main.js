@@ -23,6 +23,30 @@ function backendExecutable() {
   return path.join(dir, name);
 }
 
+// 后端启动方式：优先用冻结二进制；Linux 无冻结后端时回退到系统 python3 + 随包源码。
+function backendLaunch() {
+  const frozen = backendExecutable();
+  if (fs.existsSync(frozen)) {
+    return { cmd: frozen, args: [], cwd: path.dirname(frozen), env: {} };
+  }
+  if (process.platform === 'linux') {
+    const src = DEV
+      ? path.join(__dirname, '..')
+      : path.join(process.resourcesPath, 'src');
+    if (fs.existsSync(path.join(src, 's7sim', '__main__.py'))) {
+      return {
+        cmd: 'python3',
+        args: ['-m', 's7sim'],
+        cwd: src,
+        env: {
+          PYTHONPATH: [src, path.join(src, 'vendor')].join(path.delimiter)
+        }
+      };
+    }
+  }
+  return null;
+}
+
 function configFile() {
   const dir = app.getPath('userData');
   fs.mkdirSync(dir, { recursive: true });
@@ -33,25 +57,38 @@ function configFile() {
   if (!fs.existsSync(target)) {
     try {
       fs.copyFileSync(src, target);
+      adjustPortForLinux(target);
     } catch (err) {
       // 复制失败时由后端使用内置默认信号
       console.warn('[shell] 配置文件复制失败:', err.message);
     }
   } else {
-    // 迁移：S7 虚拟服务端默认端口由旧值 1102 升级为 102。
-    // 仅迁移恰好等于旧默认值的情况，不覆盖用户自定义的其他端口。
-    try {
-      const cfg = JSON.parse(fs.readFileSync(target, 'utf8'));
-      if (cfg.server && String(cfg.server.port) === '1102') {
-        cfg.server.port = '102';
-        fs.writeFileSync(target, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
-        console.warn('[shell] 已迁移 S7 端口 1102 -> 102');
-      }
-    } catch (err) {
-      console.warn('[shell] 配置迁移检查跳过:', err.message);
-    }
+    adjustPortForLinux(target);
   }
   return target;
+}
+
+// 端口策略：非 Linux 保持 1102 -> 102 升级；Linux 非 root 无法绑定 <1024，反向降级到 1102。
+function adjustPortForLinux(target) {
+  const nonRootLinux = process.platform === 'linux'
+    && typeof process.getuid === 'function' && process.getuid() !== 0;
+  try {
+    const cfg = JSON.parse(fs.readFileSync(target, 'utf8'));
+    const port = cfg.server && Number(cfg.server.port);
+    let changed = false;
+    if (!nonRootLinux && String(port) === '1102') {
+      cfg.server.port = '102';
+      changed = true;
+      console.warn('[shell] 已迁移 S7 端口 1102 -> 102');
+    } else if (nonRootLinux && port >= 1 && port < 1024) {
+      cfg.server.port = '1102';
+      changed = true;
+      console.warn(`[shell] Linux 非 root 用户不能绑定特权端口 ${port}，已改用 1102；如需 102 请用 setcap 授权或以 root 运行`);
+    }
+    if (changed) fs.writeFileSync(target, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+  } catch (err) {
+    console.warn('[shell] 配置端口检查跳过:', err.message);
+  }
 }
 
 function createWindow() {
@@ -84,22 +121,22 @@ function createWindow() {
 }
 
 function startBackend() {
-  const exe = backendExecutable();
-  if (!fs.existsSync(exe)) {
+  const launch = backendLaunch();
+  if (!launch) {
     startFailed = true;
     dialog.showErrorBox(
       '后端缺失',
-      `未找到 ${exe}\n请先运行 scripts/build_backend 生成后端，或使用源码模式启动。`
+      `未找到冻结后端（${backendExecutable()}），且 Linux 源码回退不可用。\n请先运行 scripts/build_backend 生成后端。`
     );
     app.quit();
     return;
   }
 
-  const args = ['--config', configFile(), '--web-port', '0', '--no-browser'];
-  backend = spawn(exe, args, {
-    cwd: path.dirname(exe),
+  const args = launch.args.concat(['--config', configFile(), '--web-port', '0', '--no-browser']);
+  backend = spawn(launch.cmd, args, {
+    cwd: launch.cwd,
     windowsHide: true,
-    env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+    env: { ...process.env, ...launch.env, PYTHONIOENCODING: 'utf-8' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
 

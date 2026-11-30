@@ -2,8 +2,13 @@ dist/
 .build/
 dist-electron/
 dist-electron.prev/
+dist-electron-*/
+dist-ubuntu-portable/
+dist-ubuntu-probe/
+dist-ubuntu/
 electron/node_modules/
 __pycache__/
 *.pyc
 *.egg-info/
 .workbuddy/
+.idea/

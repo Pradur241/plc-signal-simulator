@@ -309,6 +309,60 @@ cd electron && npm install && npm run dist
 
 产物输出到 `dist-electron/`，包含安装版与免安装版。
 
+### Ubuntu 免安装版
+
+Ubuntu 版**不冻结 Python 后端**，由 Electron 调用系统 `python3` 启动随包源码，因此目标机器需 Python 3.10+。在具备 Electron Linux 运行时（交叉构建解压产物或 Linux 上 `npm run dist`）后可手工组装：
+
+```bash
+python scripts/build_ubuntu_portable.py
+```
+
+产物：`dist-ubuntu-portable/S7-Signal-Simulator-0.2.0-ubuntu-x64.tar.gz`
+
+Ubuntu 上运行：
+
+```bash
+tar -xzf S7-Signal-Simulator-0.2.0-ubuntu-x64.tar.gz
+cd linux-unpacked && ./s7-signal-simulator
+```
+
+普通用户无法绑定特权端口 102，程序会自动降级到 1102；如需 102，用 `sudo setcap 'cap_net_bind_service=+ep' $(readlink -f $(which python3))` 授权。详细依赖与排错见包内 `README-UBUNTU.md`。
+
+如需 AppImage / deb，在 Ubuntu 机器上用 Linux 专用配置构建：
+
+```bash
+cd electron && npm install
+npx electron-builder --config builder.linux.json
+```
+
+### 降低 Gitee Release 附件体积
+
+Gitee 单个附件上限 100 MB。未裁剪的 NSIS 安装包约 124 MB，其中 Electron 45 运行时本身占绝大部分（解包后约 379 MB，含 49 MB 语言包）。按以下步骤裁剪：
+
+1. 在 `electron/package.json` 的 `build` 中加 `"electronLanguages": ["zh-CN", "en-US"]`，只保留中英文语言包。完整重新打包后，安装包约 116 MB、免安装版约 105 MB。
+2. 如需把附件压到 100 MB 以内，先执行 `npm run pack` 生成 `dist-electron/win-unpacked`，再运行裁剪脚本：
+
+   ```bash
+   python scripts/trim_electron_runtime.py dist-electron/win-unpacked
+   ```
+
+   脚本会把多余语言包和非必需 Chromium 组件（DXC/D3D 编译器、SwiftShader/Vulkan、ffmpeg、Chromium 许可证页）移到备份目录，不直接删除。然后用裁剪后的目录重建安装包：
+
+   ```bash
+   cd electron
+   npx electron-builder --prepackaged "<abs>/dist-electron/win-unpacked" --win
+   ```
+
+3. 实测裁剪后直接压缩 `win-unpacked` 得到的 7z 包为 97,882,509 字节（约 93 MiB），可稳定作为单个附件上传，用户解压后运行 `S7-Modbus Signal Simulator.exe`：
+
+   ```bash
+   electron/node_modules/electron-winstaller/vendor/7z.exe a -t7z -mx=9 -mfb=64 -md=64m release.7z dist-electron/win-unpacked/*
+   ```
+
+   portable 免安装版实测在 100–104 MB 之间波动，不宜作为 Gitee 附件；NSIS 安装版约 105–109 MB，仍超限。若必须提供安装包，建议拆分附件或改在其他渠道分发。
+
+> 注意：移出的 Chromium 组件只影响 WebGPU/Vulkan 软渲染等边缘场景，Windows 10/11 常规桌面渲染不受影响。裁剪前请确认目标机器环境。
+
 离线或网络受限时，可复用已有的 Electron 运行时，跳过下载阶段：
 
 ```bash

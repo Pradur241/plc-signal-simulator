@@ -1,0 +1,46 @@
+{
+  "appId": "com.example.signalsim",
+  "productName": "S7-Modbus Signal Simulator",
+  "compression": "maximum",
+  "directories": {
+    "output": "../dist-ubuntu"
+  },
+  "files": [
+    "main.js",
+    "preload.js",
+    "loading.html",
+    "package.json"
+  ],
+  "extraResources": [
+    {
+      "from": "../bin/signals.gui.json",
+      "to": "config/signals.gui.json"
+    },
+    {
+      "from": "../s7sim",
+      "to": "src/s7sim",
+      "filter": [
+        "**/*",
+        "!**/__pycache__/**",
+        "!**/*.pyc"
+      ]
+    },
+    {
+      "from": "../vendor",
+      "to": "src/vendor",
+      "filter": [
+        "**/*",
+        "!**/__pycache__/**",
+        "!**/*.pyc"
+      ]
+    }
+  ],
+  "linux": {
+    "target": [
+      "AppImage",
+      "deb"
+    ],
+    "category": "Development",
+    "artifactName": "S7-Signal-Simulator-${version}-${arch}.${ext}"
+  }
+}
